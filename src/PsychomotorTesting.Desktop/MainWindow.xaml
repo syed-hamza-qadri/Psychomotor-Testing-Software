@@ -1,0 +1,590 @@
+
+<Window x:Class="PsychomotorTesting.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Psychomotor Testing | Allied Rental Services"
+        Width="1200"
+        Height="760"
+        MinWidth="1000"
+        MinHeight="680"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen"
+        Background="#F5F2F1"
+        FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+
+        <!-- ICON GEOMETRIES -->
+
+        <Geometry x:Key="UserIcon">
+            M12,12 A4,4 0 1 0 12,4 A4,4 0 1 0 12,12
+            M4,21 C4,16 7,14 12,14 C17,14 20,16 20,21
+        </Geometry>
+
+        <Geometry x:Key="LockIcon">
+            M7,10 L7,6 A5,5 0 0 1 17,6 L17,10
+            M5,10 H19 V22 H5 Z
+            M12,14 V18
+        </Geometry>
+
+        <Geometry x:Key="EyeIcon">
+            M1,12 C6,3 18,3 23,12
+            C18,21 6,21 1,12 Z
+            M12,15 A3,3 0 1 0 12,9 A3,3 0 1 0 12,15
+        </Geometry>
+
+        <Geometry x:Key="EyeOffIcon">
+            M1,12 C6,3 18,3 23,12
+            C18,21 6,21 1,12 Z
+            M3,3 L21,21
+        </Geometry>
+
+        <Geometry x:Key="ShieldIcon">
+            M12,2 L21,6 V12
+            C21,18 12,23 12,23
+            C12,23 3,18 3,12 V6 Z
+            M7,12 L10,15 L17,8
+        </Geometry>
+
+        <Geometry x:Key="InfoIcon">
+            M12,23 A11,11 0 1 0 12,1
+            A11,11 0 1 0 12,23
+            M12,10 V17 M12,6 V7
+        </Geometry>
+
+        <Geometry x:Key="ArrowIcon">
+            M3,12 H21 M14,5 L21,12 L14,19
+        </Geometry>
+
+        <!-- INPUT FIELD BORDER -->
+
+        <Style x:Key="LoginFieldBorder" TargetType="Border">
+
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DCCFCD"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Height" Value="48"/>
+
+            <Style.Triggers>
+
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush"
+                            Value="#BFA9AC"/>
+                </Trigger>
+
+                <Trigger Property="IsKeyboardFocusWithin"
+                         Value="True">
+                    <Setter Property="BorderBrush"
+                            Value="#B3162D"/>
+                </Trigger>
+
+            </Style.Triggers>
+
+        </Style>
+
+        <!-- TEXT INPUT -->
+
+        <Style x:Key="LoginTextInput" TargetType="TextBox">
+
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#1F1416"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="VerticalContentAlignment"
+                    Value="Center"/>
+
+        </Style>
+
+        <!-- PASSWORD INPUT -->
+
+        <Style x:Key="LoginPasswordInput"
+               TargetType="PasswordBox">
+
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#1F1416"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="VerticalContentAlignment"
+                    Value="Center"/>
+
+        </Style>
+
+        <!-- SIGN IN BUTTON -->
+
+        <Style x:Key="LoginButton" TargetType="Button">
+
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#D92D45" Offset="0"/>
+                        <GradientStop Color="#B3162D" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="#B3162D" BlurRadius="14" ShadowDepth="5" Direction="270" Opacity=".28"/>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+
+                    <ControlTemplate TargetType="Button">
+
+                        <Border x:Name="ButtonBackground"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10">
+
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+
+                            <Trigger Property="IsMouseOver"
+                                     Value="True">
+                                <Setter TargetName="ButtonBackground"
+                                        Property="Background"
+                                        Value="#8F1124"/>
+                            </Trigger>
+
+                            <Trigger Property="IsPressed"
+                                     Value="True">
+                                <Setter TargetName="ButtonBackground"
+                                        Property="Background"
+                                        Value="#6E0E1D"/>
+                            </Trigger>
+
+                            <Trigger Property="IsEnabled"
+                                     Value="False">
+                                <Setter TargetName="ButtonBackground"
+                                        Property="Opacity"
+                                        Value="0.55"/>
+                            </Trigger>
+
+                            <Trigger Property="IsKeyboardFocused"
+                                     Value="True">
+                                <Setter TargetName="ButtonBackground"
+                                        Property="BorderBrush"
+                                        Value="#171717"/>
+                                <Setter TargetName="ButtonBackground"
+                                        Property="BorderThickness"
+                                        Value="2"/>
+                            </Trigger>
+
+                        </ControlTemplate.Triggers>
+
+                    </ControlTemplate>
+
+                </Setter.Value>
+            </Setter>
+
+        </Style>
+
+        <Style x:Key="LoginModeButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#B3162D"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border x:Name="Shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Background" Value="#FCEDED"/><Setter TargetName="Shell" Property="BorderBrush" Value="#FCEDED"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shell" Property="Background" Value="#F6D3D7"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="#B3162D"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value=".5"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+
+    </Window.Resources>
+
+    <Grid>
+
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="43*"/>
+            <ColumnDefinition Width="57*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT CORPORATE PANEL -->
+
+        <Grid Grid.Column="0">
+
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#2B0A10" Offset="0"/>
+                    <GradientStop Color="#C4253B" Offset="1"/>
+                </LinearGradientBrush>
+            </Grid.Background>
+
+            <Viewbox MaxWidth="230"
+                     Stretch="Uniform"
+                     HorizontalAlignment="Left"
+                     VerticalAlignment="Top"
+                     Margin="56,56,40,0">
+
+                <Image Source="/Assets/Images/AlliedLogo.png"
+                       Width="230"
+                       Stretch="Uniform"/>
+
+            </Viewbox>
+
+            <StackPanel VerticalAlignment="Center"
+                        Margin="56,120,40,0">
+
+                <TextBlock Text="ASSESSMENT MANAGEMENT SYSTEM"
+                           Foreground="#F3E1E4"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"/>
+
+                <TextBlock Text="Psychomotor Testing"
+                           Foreground="White"
+                           FontSize="40"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Margin="0,12,0,0"/>
+
+            </StackPanel>
+
+            <TextBlock Text="Allied Rental Services Limited"
+                       Foreground="#F3E1E4"
+                       FontSize="13"
+                       HorizontalAlignment="Left"
+                       VerticalAlignment="Bottom"
+                       Margin="56,0,40,40"/>
+
+        </Grid>
+
+        <!-- RIGHT LOGIN PANEL -->
+
+        <Grid Grid.Column="1"
+              Background="#F5F2F1">
+
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- AUTHORIZED ACCESS -->
+
+            <StackPanel Grid.Row="0"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Visibility="Collapsed"
+                        Margin="32,30,32,0">
+
+                <Path Data="{StaticResource ShieldIcon}"
+                      Stroke="#6F5F62"
+                      StrokeThickness="1.6"
+                      Width="17"
+                      Height="19"
+                      Stretch="Uniform"
+                      VerticalAlignment="Center"/>
+
+                <TextBlock Text="Authorized access"
+                           Foreground="#6F5F62"
+                           FontSize="13"
+                           Margin="9,0,0,0"
+                           VerticalAlignment="Center"/>
+
+            </StackPanel>
+
+            <!-- LOGIN FORM -->
+
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+
+                <StackPanel Width="410"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="20,30">
+
+                    <!-- AUTHORIZED ACCESS PILL -->
+
+                    <Border Background="#E1F3EA"
+                            CornerRadius="15"
+                            Padding="15,7"
+                            Margin="0,0,0,26">
+
+                        <TextBlock Text="Authorized access"
+                                   Foreground="#14633F"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"/>
+
+                    </Border>
+
+                    <!-- USER ICON (kept for the mode logic, not shown in the new design) -->
+
+                    <Border Width="54"
+                            Height="54"
+                            Background="#F5F5F5"
+                            CornerRadius="10"
+                            Visibility="Collapsed"
+                            HorizontalAlignment="Left"
+                            Margin="0,0,0,22">
+
+                        <Path x:Name="ModeIcon" Data="{StaticResource UserIcon}"
+                              Stroke="#B3162D"
+                              StrokeThickness="1.7"
+                              Width="24"
+                              Height="25"
+                              Stretch="Uniform"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"/>
+
+                    </Border>
+
+                    <TextBlock x:Name="ModeTitle" Text="Operator sign in"
+                               FontSize="30"
+                               FontWeight="SemiBold"
+                               Foreground="#1F1416"/>
+
+                    <TextBlock
+                        Text="Enter your credentials to access the assessment system."
+                        FontSize="14"
+                        Foreground="#6F5F62"
+                        TextWrapping="Wrap"
+                        LineHeight="22"
+                        Margin="0,10,0,22"/>
+
+                    <!-- USERNAME -->
+
+                    <TextBlock Text="Username"
+                               FontSize="14"
+                               FontWeight="Normal"
+                               Foreground="#6F5F62"
+                               Margin="0,0,0,9"/>
+
+                    <Border Style="{StaticResource LoginFieldBorder}"
+                            Margin="0,0,0,22">
+
+                        <Grid Margin="14,0">
+
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="0"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Path Grid.Column="0"
+                                  Visibility="Collapsed"
+                                  Data="{StaticResource UserIcon}"
+                                  Stroke="#8B7B7E"
+                                  StrokeThickness="1.6"
+                                  Width="17"
+                                  Height="18"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"/>
+
+                            <TextBox Grid.Column="1"
+                                     x:Name="UsernameInput" MaxLength="64"
+                                     Style="{StaticResource LoginTextInput}"
+                                     TabIndex="0"
+                                     AutomationProperties.Name="Username"/>
+
+                            <TextBlock Grid.Column="1"
+                                       Text="Enter your username"
+                                       Foreground="#9A8B8E"
+                                       FontSize="14"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False">
+
+                                <TextBlock.Style>
+
+                                    <Style TargetType="TextBlock">
+
+                                        <Setter Property="Visibility"
+                                                Value="Collapsed"/>
+
+                                        <Style.Triggers>
+
+                                            <DataTrigger
+                                                Binding="{Binding Text, ElementName=UsernameInput}"
+                                                Value="">
+
+                                                <Setter Property="Visibility"
+                                                        Value="Visible"/>
+
+                                            </DataTrigger>
+
+                                        </Style.Triggers>
+
+                                    </Style>
+
+                                </TextBlock.Style>
+
+                            </TextBlock>
+
+                        </Grid>
+
+                    </Border>
+
+                    <!-- PASSWORD -->
+
+                    <TextBlock Text="Password"
+                               FontSize="14"
+                               FontWeight="Normal"
+                               Foreground="#6F5F62"
+                               Margin="0,0,0,9"/>
+
+                    <Border Style="{StaticResource LoginFieldBorder}">
+
+                        <Grid Margin="14,0,7,0">
+
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="0"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="36"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Path Grid.Column="0"
+                                  Visibility="Collapsed"
+                                  Data="{StaticResource LockIcon}"
+                                  Stroke="#8B7B7E"
+                                  StrokeThickness="1.6"
+                                  Width="15"
+                                  Height="18"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"/>
+
+                            <PasswordBox Grid.Column="1"
+                                         x:Name="PasswordInput" MaxLength="128"
+                                         Style="{StaticResource LoginPasswordInput}"
+                                         PasswordChanged="PasswordInput_PasswordChanged"
+                                         TabIndex="1"
+                                         AutomationProperties.Name="Password"/>
+
+                            <TextBox Grid.Column="1"
+                                     x:Name="VisiblePasswordInput"
+                                     Style="{StaticResource LoginTextInput}"
+                                     Visibility="Collapsed"
+                                     TextChanged="VisiblePasswordInput_TextChanged"
+                                     AutomationProperties.Name="Visible password"
+                                     TabIndex="1"/>
+
+                            <TextBlock Grid.Column="1"
+                                       x:Name="PasswordPlaceholder"
+                                       Text="Enter your password"
+                                       Foreground="#9A8B8E"
+                                       FontSize="14"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"/>
+
+                            <!-- SHOW / HIDE PASSWORD -->
+
+                            <Button Grid.Column="2"
+                                    x:Name="PasswordVisibilityButton"
+                                    Width="34"
+                                    Height="34"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    Click="PasswordVisibilityButton_Click"
+                                    ToolTip="Show password"
+                                    AutomationProperties.Name="Show password"
+                                    TabIndex="2">
+
+                                <Path x:Name="PasswordVisibilityIcon"
+                                      Data="{StaticResource EyeIcon}"
+                                      Stroke="#8B7B7E"
+                                      StrokeThickness="1.6"
+                                      Width="19"
+                                      Height="16"
+                                      Stretch="Uniform"/>
+
+                            </Button>
+
+                        </Grid>
+
+                    </Border>
+
+                    <!-- SIGN IN BUTTON -->
+
+                    <Button x:Name="SignInButton" Click="SignIn_Click" IsDefault="True"
+                            Style="{StaticResource LoginButton}"
+                            IsEnabled="False"
+                            TabIndex="3"
+                            Margin="0,24,0,0">
+
+                        <StackPanel Orientation="Horizontal">
+
+                            <TextBlock Text="Sign in"
+                                       Foreground="White"
+                                       VerticalAlignment="Center"/>
+
+                            <Path Data="{StaticResource ArrowIcon}"
+                                  Stroke="White"
+                                  StrokeThickness="1.7"
+                                  Width="17"
+                                  Height="17"
+                                  Stretch="Uniform"
+                                  VerticalAlignment="Center"
+                                  Margin="12,0,0,0"/>
+
+                        </StackPanel>
+
+                    </Button>
+
+                    <TextBlock x:Name="LoginStatus" Foreground="#9B1226" FontSize="13" TextWrapping="Wrap" Margin="0,9,0,0" Visibility="Collapsed"/>
+                    <Button x:Name="InitialSetupButton" Content="Create first administrator" Style="{StaticResource LoginModeButton}" Click="InitialSetup_Click" Visibility="Collapsed" Margin="0,12,0,0"/>
+                    <Button x:Name="SwitchModeButton" Content="Switch to Administration Mode" Style="{StaticResource LoginModeButton}" Click="SwitchMode_Click" Margin="0,12,0,0" TabIndex="4"/>
+
+                    <!-- AUTHORIZATION NOTICE -->
+
+                    <Border Height="1"
+                            Background="#F0E8E6"
+                            Margin="0,22,0,18"/>
+
+                    <StackPanel Orientation="Horizontal">
+
+                        <Path Data="{StaticResource InfoIcon}"
+                              Stroke="#6F5F62"
+                              StrokeThickness="1.5"
+                              Width="15"
+                              Height="15"
+                              Stretch="Uniform"
+                              VerticalAlignment="Center"/>
+
+                        <TextBlock
+                            Text="For authorized personnel only."
+                            Foreground="#6F5F62"
+                            FontSize="13"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"/>
+
+                    </StackPanel>
+
+                </StackPanel>
+
+            </ScrollViewer>
+
+        </Grid>
+
+    </Grid>
+
+</Window>

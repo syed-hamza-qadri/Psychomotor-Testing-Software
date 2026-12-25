@@ -1,0 +1,7 @@
+{
+  "SlowSeconds": 5,
+  "TimeoutSeconds": 60,
+  "SpeedAccuracyMinimum": 0.85,
+  "GradeMinimum": [190, 180, 170, 160],
+  "SpeedMaximum": [2, 3, 4, 5, 6]
+}

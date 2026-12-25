@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.20.0</Version>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

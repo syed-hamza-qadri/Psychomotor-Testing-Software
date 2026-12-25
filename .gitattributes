@@ -1,2 +1,14 @@
-# Auto detect text files and perform LF normalization
 * text=auto
+*.cs text diff=csharp
+*.xaml text
+*.csproj text
+*.sln text eol=crlf
+*.bat text eol=crlf
+*.md text
+*.json text
+*.ino text
+*.dll binary
+*.png binary
+*.wav binary
+*.pdf binary
+*.zip binary

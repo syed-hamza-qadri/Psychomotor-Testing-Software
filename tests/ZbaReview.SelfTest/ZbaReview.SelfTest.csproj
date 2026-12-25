@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup><Compile Include="../../src/PsychomotorTesting.Desktop/Modules/ZbaReview/Trials.cs" Link="Trials.cs"/><Compile Include="../../src/PsychomotorTesting.Desktop/Modules/ZbaReview/MarkerMotion.cs" Link="MarkerMotion.cs"/></ItemGroup>
+</Project>

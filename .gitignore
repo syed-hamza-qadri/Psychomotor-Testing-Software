@@ -1,0 +1,34 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.db
+*.db-wal
+*.db-shm
+*.dpapi
+*.backup
+*.log
+
+# Private data and keys (never commit)
+AuthStaging-v1/
+*.db-journal
+*.sqlite
+*.sqlite3
+*.key
+*.pfx
+*.pem
+.env
+.env.*
+
+# Build, test and publish output
+publish/
+TestResults/
+*.nupkg
+*.pdb
+
+# Editor and system files
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

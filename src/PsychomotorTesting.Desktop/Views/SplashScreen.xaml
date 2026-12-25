@@ -1,0 +1,114 @@
+<Window x:Class="PsychomotorTesting.Desktop.Views.SplashScreen"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="500"
+        Height="500"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="False"
+        FontFamily="{StaticResource UiFont}"
+        Topmost="True"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal">
+
+    <Window.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2B0A10" Offset="0"/>
+            <GradientStop Color="#C4253B" Offset="1"/>
+        </LinearGradientBrush>
+    </Window.Background>
+
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard>
+                <Storyboard RepeatBehavior="Forever">
+                    <DoubleAnimation Storyboard.TargetName="Fill" Storyboard.TargetProperty="Width"
+                                     From="8" To="222" Duration="0:0:2.2">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+            </BeginStoryboard>
+        </EventTrigger>
+    </Window.Triggers>
+
+    <Viewbox Stretch="Uniform">
+    <Grid Width="420" Height="420">
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Margin="0,0,0,18">
+
+            <!-- COMPANY LOGO in a white rounded frame -->
+
+            <Border Background="White"
+                    CornerRadius="9"
+                    Padding="3"
+                    HorizontalAlignment="Center">
+                <Border CornerRadius="6" ClipToBounds="True">
+                    <Image Source="/Assets/Images/AlliedLogo.png"
+                           Width="244"
+                           Stretch="Uniform"/>
+                </Border>
+            </Border>
+
+            <!-- COMPANY NAME, spaced capitals (letters are added in code) -->
+
+            <StackPanel x:Name="Tagline"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Margin="0,24,0,0"/>
+
+            <!-- SOFTWARE NAME -->
+
+            <TextBlock Text="Psychomotor Testing"
+                       FontSize="31"
+                       FontWeight="Bold"
+                       Foreground="White"
+                       TextAlignment="Center"
+                       Margin="0,20,0,0"/>
+
+            <!-- LOADING INDICATOR -->
+
+            <Grid Width="222" Height="7" Margin="0,24,0,0">
+                <Border CornerRadius="3.5" Background="#38FFFFFF"/>
+                <Border x:Name="Fill"
+                        CornerRadius="3.5"
+                        HorizontalAlignment="Left"
+                        Width="140">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#E0414F" Offset="0"/>
+                            <GradientStop Color="#B3162D" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="Initializing application..."
+                       FontSize="13"
+                       Foreground="White"
+                       TextAlignment="Center"
+                       Margin="0,14,0,0"/>
+
+        </StackPanel>
+
+        <!-- MANUFACTURER CREDIT -->
+
+        <TextBlock Grid.Row="1"
+                   Text="Version 1.0.0 · Powered by Endura Logics"
+                   FontSize="12"
+                   Foreground="#E6C3C9"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,22"/>
+
+    </Grid>
+    </Viewbox>
+
+</Window>
