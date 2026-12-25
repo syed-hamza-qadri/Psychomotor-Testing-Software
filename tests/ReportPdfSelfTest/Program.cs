@@ -10,6 +10,9 @@ else logo=Convert.FromBase64String("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////
 string? outDir=args.Length>=4?args[3]:null;
 if(outDir is not null)Directory.CreateDirectory(outDir);
 
+Check(ReportFontFiles.Load(false) is {Length:>1000}&&ReportFontFiles.Load(true) is {Length:>1000},"report font files are compiled into the program");
+Check(System.Text.Encoding.Latin1.GetString(ReportPdfBuilder.Build(new AssessmentReport("Org","C","ID","S","D","M","N","St","","W","I",[],false),logo,lw,lh)).Contains("/FontFile2"),"the PDF embeds the Inter font files, not the Helvetica fallback");
+
 static ReportSection S(string title,string summary,string status,params string[] lines)=>new(title,summary,status,lines);
 var durations=new double?[]{38.9,35.2,33.8,31.7,30.1,29.5,27.8,26.1,24.2,22.1};
 var runLines=durations.Select((d,i)=>$"Run {i+1} / attempt 1: {d} s; excursions {4-i/3}; error duration {Math.Round(4.5-i*0.32,2)}%; Completed").ToList();
@@ -51,7 +54,7 @@ void Verify(string name,AssessmentReport report,bool expectSplit=false)
     Check(placed.Where(p=>p.Kind=="text").Select(p=>p.Page).Distinct().Count()==pages,name+": no empty page");
 }
 Verify("sample",sample);
-Check(ReportPdfBuilder.CanRender(sample),"sample can be rendered with the standard fonts");
+Check(ReportPdfBuilder.CanRender(sample),"sample can be rendered with the report font");
 
 var longLines=Enumerable.Range(1,160).Select(i=>$"Item {i}: value {i*3} with a long explanation text that wraps over more than one line in the value column so row heights differ for item {i}").ToArray();
 var many=Enumerable.Range(1,25).Select(i=>S("Module "+i,"Result "+i+" of many with some words to wrap around the summary column of the table","Completed | Input",new[]{"Alpha: "+i,"Beta: "+(i*2),"Plain note without a colon that is long enough to wrap onto a second line inside the block of module "+i+".","Gamma: "+new string('x',300)})).ToList();
@@ -60,7 +63,7 @@ Verify("stress",sample with{Sections=many.ToArray(),Candidate="A Candidate With 
 Verify("empty",sample with{Sections=[],Reason="",Interpretation=""});
 Verify("one",sample with{Sections=[S("Only","One","Completed")]});
 Verify("special",sample with{Product="0.20.0",Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
-Check(!ReportPdfBuilder.CanRender(sample with{Candidate="\u0627\u062D\u0645\u062F"}),"Arabic script is not rendered by the standard fonts, so the Unicode renderer is used");
+Check(!ReportPdfBuilder.CanRender(sample with{Candidate="\u0627\u062D\u0645\u062F"}),"Arabic script is not rendered by the report font, so the Unicode renderer is used");
 Check(ReportPdfBuilder.CanRender(sample with{Candidate="Zoë – ’ “ ” … € Ünal"}),"Latin letters with accents and common punctuation are supported");
 // Load: many reports one after the other (for example an administrator exporting reports all day).
 {

@@ -14,7 +14,7 @@ Nine small console programs in `tests`. They link a few source files from Deskto
 | `ConsoleProtocol.SelfTest` | Console line parser and the practice pre check policy |
 | `ScoringSelfTest` | d prime, Two Hand means, combined score, grade bands, reference midrank |
 | `ReportScoringSelfTest` | Reading saved module results for the report: d prime, Two Hand means, combined score with and without reference data, missing module, broken reference file |
-| `ReportPdfSelfTest` | Builds the PDF report with the real builder: margins, no text over the footer, blocks not cut between pages, long names, special characters, 500 reports in a row. Pass a logo JPEG and an output folder to also keep the PDF files for a look |
+| `ReportPdfSelfTest` | Builds the PDF report with the real builder and the embedded Inter font files: margins, no text over the footer, blocks not cut between pages, long names, special characters, 500 reports in a row. Pass a logo JPEG and an output folder to also keep the PDF files for a look |
 
 Run each with `dotnet run --project .\tests\<Name>`. A failing check prints FAIL and the program ends with an error code.
 

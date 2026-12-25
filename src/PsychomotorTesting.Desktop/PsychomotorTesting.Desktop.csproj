@@ -20,6 +20,8 @@
     <Resource Include="Assets\Fonts\Inter-Medium.ttf" />
     <Resource Include="Assets\Fonts\Inter-SemiBold.ttf" />
     <Resource Include="Assets\Fonts\Inter-Bold.ttf" />
+    <EmbeddedResource Include="Assets\Fonts\Report\InterReport-Regular.ttf" LogicalName="PsychomotorTesting.ReportFont.Regular.ttf" />
+    <EmbeddedResource Include="Assets\Fonts\Report\InterReport-SemiBold.ttf" LogicalName="PsychomotorTesting.ReportFont.SemiBold.ttf" />
     <None Update="Modules\DtReview\Audio\*.wav" CopyToOutputDirectory="PreserveNewest" TargetPath="Audio\%(Filename)%(Extension)" />
     <None Update="Modules\CogReview\review-rules.json" CopyToOutputDirectory="PreserveNewest" TargetPath="review-rules.json" />
   </ItemGroup>

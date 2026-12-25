@@ -8,6 +8,9 @@
 *.json text
 *.ino text
 *.dll binary
+*.ttf binary
+*.jpg binary
+*.ico binary
 *.png binary
 *.wav binary
 *.pdf binary

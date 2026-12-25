@@ -3,6 +3,8 @@
  <ItemGroup>
   <Compile Include="../../src/PsychomotorTesting.Desktop/Views/Preview/ReportModels.cs" LinkBase="Report"/>
   <Compile Include="../../src/PsychomotorTesting.Desktop/Views/Preview/ReportPdfBuilder.cs" LinkBase="Report"/>
-  <Compile Include="../../src/PsychomotorTesting.Desktop/Views/Preview/HelveticaMetrics.cs" LinkBase="Report"/>
+  <Compile Include="../../src/PsychomotorTesting.Desktop/Views/Preview/ReportFontMetrics.cs" LinkBase="Report"/>
+  <EmbeddedResource Include="../../src/PsychomotorTesting.Desktop/Assets/Fonts/Report/InterReport-Regular.ttf" LogicalName="PsychomotorTesting.ReportFont.Regular.ttf"/>
+  <EmbeddedResource Include="../../src/PsychomotorTesting.Desktop/Assets/Fonts/Report/InterReport-SemiBold.ttf" LogicalName="PsychomotorTesting.ReportFont.SemiBold.ttf"/>
  </ItemGroup>
 </Project>

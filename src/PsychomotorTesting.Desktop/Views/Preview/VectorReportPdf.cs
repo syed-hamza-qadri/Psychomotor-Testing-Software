@@ -7,7 +7,7 @@ namespace PsychomotorTesting.Desktop.Views.Preview;
 // The logo as a JPEG, ready to put in the PDF.
 internal sealed record ReportLogo(byte[] Jpeg,int Width,int Height);
 
-// Saves the report made by ReportPdfBuilder (standard fonts, Latin text). Text the standard fonts cannot show
+// Saves the report made by ReportPdfBuilder (Inter font, Latin text). Text the report font cannot show
 // (for example Arabic script) is handled by the Unicode renderer in ReportPdfWriter, so no text is lost.
 internal static class VectorReportPdf
 {
