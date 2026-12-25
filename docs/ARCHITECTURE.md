@@ -27,7 +27,7 @@ Desktop depends on Infrastructure. Application is referenced but holds no code y
 2. Operator registers or picks a candidate and starts a session.
 3. `ReviewRunner` opens each module window. The module reads the console through `ConsoleLink` and returns a result payload (JSON text).
 4. The workspace saves each module result into the encrypted database.
-5. Reports (PDF, CSV) are built from the saved payloads.
+5. Reports (PDF, CSV) are built from the saved payloads. `ReportPdfBuilder` makes the PDF from plain text with the standard Helvetica fonts and its own measured widths, so it needs no window and is tested in `tests\ReportPdfSelfTest`. A module block stays in one piece and moves to the next page when it does not fit. Text that the standard fonts cannot show (for example Arabic script) is drawn by `ReportPdfWriter` with the Windows fonts.
 
 ## Rules that must stay true
 

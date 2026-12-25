@@ -8,9 +8,6 @@ using PsychomotorTesting.Infrastructure.Authentication;
 
 namespace PsychomotorTesting.Desktop.Views.Preview;
 
-internal sealed record ReportSection(string Title,string Summary,string Status,string[] Lines,double?[]? RunTimes=null);
-internal sealed record AssessmentReport(string Organization,string Candidate,string CandidateId,string Session,string Date,string Mode,string Norm,string Status,string Reason,string Warning,string Interpretation,ReportSection[] Sections,bool Demo);
-
 public partial class WorkspaceWindow
 {
     private static JsonElement Property(JsonElement e,string key)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(key,out var v)?v:default;
@@ -181,7 +178,7 @@ public partial class WorkspaceWindow
                 using var stream=new FileStream(target.FileName,FileMode.CreateNew,FileAccess.Write,FileShare.None);
                 using var writer=new StreamWriter(stream,new UTF8Encoding(true));foreach(var row in rows)writer.WriteLine(row);
             }
-            else ReportPdfWriter.Save(target.FileName,BuildReport(s,outcomes,currentNormGroup,false));
+            else await ReportPdfWriter.SaveAsync(target.FileName,BuildReport(s,outcomes,currentNormGroup,false));
             FooterStatus.Text="Report export completed.";
             Toast(csv?"CSV report saved.":"PDF report saved.",ToastKind.Success);
         }

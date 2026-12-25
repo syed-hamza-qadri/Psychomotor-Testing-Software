@@ -64,7 +64,7 @@ public partial class WorkspaceWindow : Window
         InitializeComponent();
         WorkspaceScrolling.Attach(PageScroll);
         _consoleTimer.Tick+=(_,_)=>RefreshConsoleBadge();_consoleTimer.Start();
-        Closed+=(_,_)=>{_consoleTimer.Stop();try{ConsoleLink.Disconnect();}catch{}};
+        Closed+=(_,_)=>{_consoleTimer.Stop();try{ConsoleLink.Disconnect();}catch(Exception ex){DiagnosticLog.Fault("console-disconnect",ex);}};
 
         if(!Live) ModeBanner.Text="Fictional data only. Keyboard or console hardware review; no persistent storage or authentication.";
         if(!Live) _candidates.Add(new("DEMO-001","Sample Candidate","Operations","1990-01-01","Not specified","General",true,
@@ -95,7 +95,7 @@ public partial class WorkspaceWindow : Window
             _expiryTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
             _expiryTimer.Tick+=async (_,_)=>await VerifySession();
             _expiryTimer.Start();
-            Closing+=(_,e)=>{if(_modalOpen&&!_ending){e.Cancel=true;return;} _expiryTimer.Stop(); if(!_ending) {try{_auth!.SignOut(_session!);}catch{}} };
+            Closing+=(_,e)=>{if(_modalOpen&&!_ending){e.Cancel=true;return;} _expiryTimer.Stop(); if(!_ending) {try{_auth!.SignOut(_session!);}catch(Exception ex){DiagnosticLog.Fault("sign-out-on-close",ex);}} };
             Loaded+=async (_,_)=>await LoadLive();
         }
         else Navigate("Dashboard");
@@ -116,7 +116,7 @@ public partial class WorkspaceWindow : Window
     {
         if(_ending)return;
         _ending=true;_expiryTimer?.Stop();
-        if(Live){try{_auth!.SignOut(_session!);}catch{}}
+        if(Live){try{_auth!.SignOut(_session!);}catch(Exception ex){DiagnosticLog.Fault("sign-out",ex);}}
         var login = new global::PsychomotorTesting.Desktop.MainWindow(_auth);
         System.Windows.Application.Current.MainWindow = login;
         login.Show(); Close();

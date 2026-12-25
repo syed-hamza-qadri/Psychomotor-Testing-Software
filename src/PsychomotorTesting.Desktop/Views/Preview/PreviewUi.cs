@@ -22,7 +22,7 @@ internal static class PreviewUi
                 (glyphs.Win32FamilyNames.Values.FirstOrDefault() ?? "").StartsWith("Inter", StringComparison.OrdinalIgnoreCase))
                 return family;
         }
-        catch { }
+        catch(Exception ex){DiagnosticLog.Fault("ui-font",ex);}
         return new FontFamily("Segoe UI");
     }
     internal static readonly Brush Red = B("#B3162D"), Ink = B("#1F1416"), Muted = B("#6F5F62"),

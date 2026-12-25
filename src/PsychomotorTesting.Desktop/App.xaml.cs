@@ -27,6 +27,7 @@ public partial class App : System.Windows.Application
         TaskScheduler.UnobservedTaskException+=(_,args)=>DiagnosticLog.Fault("task-unobserved",args.Exception);
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Views.SplashScreen? splash=null;
 
         try
         {
@@ -133,7 +134,7 @@ public partial class App : System.Windows.Application
             }
 #endif
             // Display the startup splash screen
-            var splash = new Views.SplashScreen();
+            splash = new Views.SplashScreen();
 
             splash.Show();
 
@@ -164,6 +165,8 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             DiagnosticLog.Fault("startup",ex);
+            // The splash screen is closed first, otherwise the error dialog can open hidden behind it.
+            try{splash?.Close();}catch(Exception closeEx){DiagnosticLog.Fault("startup-splash-close",closeEx);}
             try
             {
                 Views.Preview.ThemedDialog.Info(null,"Application startup error",

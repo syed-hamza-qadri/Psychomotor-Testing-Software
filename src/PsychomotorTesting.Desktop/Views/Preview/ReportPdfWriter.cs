@@ -15,6 +15,14 @@ internal static class ReportPdfWriter
     private static readonly Brush Ink=PreviewUi.Ink,Muted=PreviewUi.Muted,Red=PreviewUi.Red,
         Pale=PreviewUi.B("#F7F6F4"),Rule=PreviewUi.B("#E6E1DD"),Warning=PreviewUi.B("#8F251E");
     private sealed record Page(byte[] Data,int PixelWidth,int PixelHeight);
+    // Saving on a background thread keeps the window and the spinner moving while a long report is written.
+    // Only the Latin text path can do this, because the Unicode path draws with window objects.
+    internal static async Task SaveAsync(string path,AssessmentReport report)
+    {
+        if(!VectorReportPdf.CanRender(report)){Save(path,report);return;}
+        var logo=VectorReportPdf.PrepareLogo();
+        await Task.Run(()=>VectorReportPdf.Save(path,report,logo));
+    }
     internal static void Save(string path,AssessmentReport report)
     {
         if(VectorReportPdf.CanRender(report)){VectorReportPdf.Save(path,report);return;}
@@ -52,7 +60,7 @@ internal static class ReportPdfWriter
             using var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
             created=true;pdf.Position=0;pdf.CopyTo(f);f.Flush(true);
         }
-        catch{if(created)try{File.Delete(path);}catch{}throw;}
+        catch{if(created)try{File.Delete(path);}catch(Exception ex){DiagnosticLog.Fault("report-partial-file-delete",ex);}throw;}
     }
 
     private static List<Page> Render(AssessmentReport report)
