@@ -100,7 +100,7 @@ internal static class ReportPdfWriter
             dc.DrawText(org,new Point(300,32));
             Draw("Psychomotor Testing",300,36+org.Height,Width-300-Margin,14,Muted);
             y=Math.Max(113,66+org.Height);
-            Draw(report.Demo?"Sample assessment report":"Assessment report",Margin,y,Width-2*Margin,28,Ink,true);y+=43;
+            Draw(report.Demo?"Sample Assessment Report":"Assessment Report",Margin,y,Width-2*Margin,28,Ink,true);y+=43;
             var msg=Format(report.Warning,13,Warning,true,Width-2*Margin-28);
             dc.DrawRoundedRectangle(PreviewUi.B("#FBEDEA"),null,new Rect(Margin,y,Width-2*Margin,msg.Height+20),8,8);
             dc.DrawText(msg,new Point(Margin+14,y+10));y+=msg.Height+36;

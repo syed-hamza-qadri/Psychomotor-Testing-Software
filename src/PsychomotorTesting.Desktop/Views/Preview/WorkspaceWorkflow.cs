@@ -356,7 +356,7 @@ public partial class WorkspaceWindow
     {
         ClearPage();Breadcrumb.Text="Workspace  /  Results & reports  /  "+(demo?"Sample report":s.Id);
         BackLink(()=>Navigate("Results & reports"));
-        PageHeader(demo?"Sample assessment report":"Assessment report",demo?"Fictional example — not a stored candidate or assessment.":s.Id+"  •  "+s.Date);
+        PageHeader(demo?"Sample Assessment Report":"Assessment Report",demo?"Fictional example — not a stored candidate or assessment.":s.Id+"  •  "+s.Date);
         var report=BuildReport(s,outcomes,norm,demo);
         Add(Card(Stack(Heading(report.Organization),Gap(5),Text(s.Candidate,24,true),
             Note(s.CandidateId+"  •  "+s.Mode),Gap(10),

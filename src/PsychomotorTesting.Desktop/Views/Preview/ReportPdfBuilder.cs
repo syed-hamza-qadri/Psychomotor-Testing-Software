@@ -253,7 +253,7 @@ internal static class ReportPdfBuilder
         }
 
         NewPage();
-        Text(report.Demo?"Sample assessment report":"Assessment report",M,y,20,true);y+=LineHeight(20)+4;
+        Text(report.Demo?"Sample Assessment Report":"Assessment Report",M,y,20,true);y+=LineHeight(20)+4;
 
         // Warning: light red tint with a red bar on the left and dark red text.
         var warning=Lines(report.Warning,8.5,ContentWidth-26,true);
@@ -391,7 +391,7 @@ internal static class ReportPdfBuilder
             WriteFont(4,"Inter-SemiBold",semi,true);
         }
         Stream(5,$"/Type /XObject /Subtype /Image /Width {logoWidth} /Height {logoHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode",logoJpeg);
-        Obj(6,"<< /Title (Assessment report) /Producer (ARSL Psychomotor Testing) >>");
+        Obj(6,"<< /Title (Assessment Report) /Producer (ARSL Psychomotor Testing) >>");
         for(int i=0;i<contents.Count;i++)
         {
             int id=FirstPageObject+2*i;
