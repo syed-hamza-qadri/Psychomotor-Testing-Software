@@ -323,7 +323,7 @@ internal static class ReportPdfBuilder
         if(modules.Length>0)
         {
             Ensure(HeadingHeight(12.5)+60);
-            Text("Detailed results",M,y,15,true);y+=LineHeight(15)+8;
+            Text("Detailed Results",M,y,15,true);y+=LineHeight(15)+8;
             foreach(var s in modules)Block(s);
         }
 
