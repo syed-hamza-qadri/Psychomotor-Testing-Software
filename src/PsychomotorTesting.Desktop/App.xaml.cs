@@ -20,7 +20,9 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
         Resources["UiFont"]=Views.Preview.PreviewUi.UiFont;
-        DispatcherUnhandledException+=(_,args)=>{DiagnosticLog.Fault("dispatcher-unhandled",args.Exception);};
+        // A fault inside one timer tick or button handler must not close the whole program in the middle of a test.
+        // It is logged and the program carries on; the module keeps its own state.
+        DispatcherUnhandledException+=(_,args)=>{DiagnosticLog.Fault("dispatcher-unhandled",args.Exception);args.Handled=true;};
         AppDomain.CurrentDomain.UnhandledException+=(_,args)=>{if(args.ExceptionObject is Exception ex)DiagnosticLog.Fault("process-unhandled",ex);};
         TaskScheduler.UnobservedTaskException+=(_,args)=>DiagnosticLog.Fault("task-unobserved",args.Exception);
 

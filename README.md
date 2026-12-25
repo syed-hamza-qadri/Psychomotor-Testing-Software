@@ -8,8 +8,9 @@ Windows desktop application (WPF, .NET 10) for the five psychomotor modules: DT,
 | --- | --- |
 | `src\PsychomotorTesting.Desktop` | WPF application: sign in, workspace, five modules, console link, reports |
 | `src\PsychomotorTesting.Infrastructure` | Encrypted database, accounts, candidates, assessment records, backup and recovery, native SQLCipher files |
-| `src\PsychomotorTesting.Core` and `src\PsychomotorTesting.Application` | Reserved layers, no code yet |
-| `tests` | Six self test programs for module rules, scoring and the console protocol |
+| `src\PsychomotorTesting.Core` | Scoring maths (d prime, combined score, grade bands). No screen code |
+| `src\PsychomotorTesting.Application` | Reserved layer, no code yet |
+| `tests` | Seven self test programs for module rules, scoring and the console protocol |
 | `firmware\black_pill_code` | Black Pill console firmware sketch (Arduino IDE with STM32duino) |
 | `docs` | `PROJECT_DECISIONS.md` (decisions up to v14), `NATIVE_DEPENDENCIES.md`, and `history` with all version notes v11 to v20 and the workspace, candidate, sign in and preview notes. Decisions from v15 to v20 are recorded there |
 
@@ -36,6 +37,7 @@ First start: choose Create first administrator. There is no default password. Us
 * `docs\ARCHITECTURE.md` layout and data flow
 * `docs\FIRMWARE.md` board, pins and serial lines
 * `docs\TESTING.md` what the self tests cover
+* `docs\SCORING.md` extra measures, combined score and how to install reference data
 * `docs\OPERATIONS.md` data folder, backup, restore
 * `docs\PROJECT_DECISIONS.md`, `docs\history` decisions and version notes
 

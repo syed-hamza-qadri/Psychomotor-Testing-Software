@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
+using PsychomotorTesting.Core.Scoring;
 using PsychomotorTesting.Infrastructure.Authentication;
 
 namespace PsychomotorTesting.Desktop.Views.Preview;
@@ -48,6 +49,7 @@ public partial class WorkspaceWindow
                     break;
                 case "SIGNAL":
                     Metric("Targets detected","Hits");Metric("Targets presented","Targets");Metric("Missed targets","Misses");Metric("False alarm intervals","FalseAlarmTrials");Metric("Detection rate","HitRate","%");Metric("Median response time","MedianHitSeconds"," s");
+                    if(ReportScoring.SignalDPrime(item) is double dPrime)lines.Add("Detection sensitivity (d prime): "+dPrime.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture));
                     if(Property(data,"scored").ValueKind==JsonValueKind.Null)lines.Insert(0,"Practice metrics only.");
                     break;
                 case "2HAND":
@@ -55,6 +57,11 @@ public partial class WorkspaceWindow
                     if(runs.ValueKind==JsonValueKind.Array)
                         foreach(var r in runs.EnumerateArray())
                             lines.Add((Property(r,"Practice").ValueKind==JsonValueKind.True?"Practice ":"")+"Run "+Value(r,"Run")+" / attempt "+Value(r,"Attempt")+": "+Value(r,"TotalSeconds")+" s; excursions "+Value(r,"Excursions")+"; error duration "+Value(r,"ErrorDurationPct")+"%; "+Value(r,"Status"));
+                    if(ReportScoring.TwoHandMeansOf(item) is TwoHandMeans handMeans)
+                    {
+                        lines.Add("Mean duration of the ten runs: "+handMeans.MeanDurationSeconds.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" s");
+                        lines.Add("Mean error duration of the ten runs: "+handMeans.MeanErrorPercent.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" %");
+                    }
                     var changes=Property(data,"Improvement");
                     var improvement=Value(changes,"TimeImprovementPct");
                     if(improvement!="—")lines.Add("Time improvement from run 1 to run 10: "+improvement+"%");
@@ -83,9 +90,14 @@ public partial class WorkspaceWindow
             if(lines.Count==0)lines.Add("No additional metrics recorded.");
             return new ReportSection(module.Name,r.Summary,(r.Completed?"Completed":"Incomplete")+" · "+(demo?"Synthetic example":d.Input),lines.ToArray(),module.Code=="2HAND"?ReadRunTimes(r,demo):null);
         }).ToArray();
+        var combined=demo?ReportScoring.Example():ReportScoring.Combined(outcomes,s.Mode);
+        var withCombined=sections.Append(combined).ToArray();
+        string interpretation="Results are descriptive and provisional. No approved overall grade or occupational norms are installed. Console and display timing have not been physically calibrated. Do not use this report for fitness or employment decisions.";
+        if(!demo&&combined.Summary.Contains("Grade "))
+            interpretation=interpretation.Replace("No approved overall grade or occupational norms are installed.","The combined score uses reference data installed on this computer and has not been validated for occupational use.");
         return new(demo?"Allied Rental Services Limited":_organization,s.Candidate,s.CandidateId,s.Id,s.Date,s.Mode,norm,s.Status,s.Reason,
             demo?"FICTIONAL SAMPLE — NOT A REAL ASSESSMENT":s.Mode=="Practice"?"PRACTICE ONLY — NOT A VALIDATED ASSESSMENT":"DEVELOPMENT REVIEW — NOT A VALIDATED FITNESS REPORT",
-            "Results are descriptive and provisional. No approved overall grade or occupational norms are installed. Console and display timing have not been physically calibrated. Do not use this report for fitness or employment decisions.",sections,demo);
+            interpretation,withCombined,demo);
     }
     private static double?[]? ReadRunTimes(AssessmentModuleSummary item,bool demo)
     {
@@ -116,8 +128,8 @@ public partial class WorkspaceWindow
                 new{Phase="Normal",Correct=126,Total=135,Delayed=5,Incorrect=2,Missed=2},
                 new{Phase="Stress",Correct=112,Total=135,Delayed=12,Incorrect=6,Missed=5},
                 new{Phase="Recovery",Correct=127,Total=135,Delayed=4,Incorrect=2,Missed=2}}}}),
-            Sample("SIGNAL","37 / 40 targets detected",new{metrics=new{Hits=37,Targets=40,Misses=3,FalseAlarmTrials=2,HitRate=92.5,MedianHitSeconds=0.82}}),
-            Sample("2HAND","10 runs completed",new{Runs=durations.Select((v,i)=>new{Run=i+1,Attempt=1,Practice=false,TotalSeconds=v,Excursions=4-i/3,ErrorDurationPct=Math.Round(4.5-i*0.32,2),Status="Completed"}).ToArray(),Improvement=new{TimeImprovementPct=Math.Round((durations[0]-durations[^1])/durations[0]*100,2),ErrorImprovementPoints=2.88,ExcursionReduction=3}}),
+            Sample("SIGNAL","37 / 40 targets detected",new{scored=new[]{1},metrics=new{Hits=37,Targets=40,Distractors=440,Misses=3,FalseAlarmTrials=2,HitRate=92.5,MedianHitSeconds=0.82}}),
+            Sample("2HAND","10 runs completed",new{Runs=durations.Select((v,i)=>new{Run=i+1,Attempt=1,Practice=false,Comparable=true,TotalSeconds=v,Excursions=4-i/3,ErrorDurationPct=Math.Round(4.5-i*0.32,2),Status="Completed"}).ToArray(),Improvement=new{TimeImprovementPct=Math.Round((durations[0]-durations[^1])/durations[0]*100,2),ErrorImprovementPoints=2.88,ExcursionReduction=3}}),
             Sample("ZBA","48 trials completed",new{metrics=new{medianTimeS=0.72,medianPosition=36.0}}),
             Sample("COG","192 / 200 correct · 96% accuracy",new{metrics=new{Correct=192,Accuracy=96,Hits=77,CorrectRejections=115,IncorrectRejections=3,FalseAlarms=5,Omitted=0,WorkingMinutes=16.2,MeanSeconds=4.86}})
         };
@@ -164,6 +176,8 @@ public partial class WorkspaceWindow
                     var d=Describe(r);
                     rows.Add(string.Join(",",new[]{s.Id,s.CandidateId,currentNormGroup,s.Mode,PreviewModules.All.Single(m=>m.Code==r.Code).Name,d.Input,r.Completed?"Completed":"Incomplete",r.Summary,d.Detail,d.Grade}.Select(Q)));
                 }
+                var combined=ReportScoring.Combined(outcomes,s.Mode);
+                rows.Add(string.Join(",",new[]{s.Id,s.CandidateId,currentNormGroup,s.Mode,combined.Title,"Calculated",combined.Status,combined.Summary,string.Join("\n",combined.Lines),"—"}.Select(Q)));
                 using var stream=new FileStream(target.FileName,FileMode.CreateNew,FileAccess.Write,FileShare.None);
                 using var writer=new StreamWriter(stream,new UTF8Encoding(true));foreach(var row in rows)writer.WriteLine(row);
             }

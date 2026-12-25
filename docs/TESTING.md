@@ -2,7 +2,7 @@
 
 ## What exists
 
-Six small console programs in `tests`. They link a few source files from Desktop and check rules with fixed inputs.
+Seven small console programs in `tests`. They link a few source files from Desktop and check rules with fixed inputs.
 
 | Program | Checks |
 | --- | --- |
@@ -12,6 +12,7 @@ Six small console programs in `tests`. They link a few source files from Desktop
 | `ZbaReview.SelfTest` | ZBA trial plan and scoring |
 | `CogReview.SelfTest` | COG items, bands and rules |
 | `ConsoleProtocol.SelfTest` | Console line parser and the practice pre check policy |
+| `ScoringSelfTest` | d prime, Two Hand means, combined score, grade bands, reference midrank |
 
 Run each with `dotnet run --project .\tests\<Name>`. A failing check throws an error.
 

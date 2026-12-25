@@ -183,6 +183,17 @@ public partial class WorkspaceWindow
         Update();
     }
     private readonly Dictionary<string,List<AssessmentModuleSummary>> _reviewRows=new();
+    // A short file lock (for example a virus scanner reading the database) must not lose a finished module
+    // and stop the rest of a one hour assessment. The save is one transaction, so a second try cannot duplicate it.
+    private static async Task SaveModuleResult(StagingAuthentication auth,AssessmentReviewGrant grant,ReviewModuleResult result)
+    {
+        for(int attempt=1;;attempt++)
+        {
+            try{await Task.Run(()=>auth.AppendAssessmentModule(grant,result.Code,result.Completed,result.Summary,result.Payload));return;}
+            catch(Exception ex) when (attempt<3&&(ex is Microsoft.Data.Sqlite.SqliteException||ex is IOException))
+            {DiagnosticLog.Fault("assessment-module-save-retry",ex);await Task.Delay(500);}
+        }
+    }
     private static PreviewSession ToPreviewSession(AssessmentReviewSummary s)=>new(s.Id,s.CandidateId,s.Candidate,s.Mode,s.Date,s.Status,s.Reason,s.Modules);
 
     private async void LaunchSession(PreviewCandidate candidate,bool full,ModuleDefinition[] modules)
@@ -215,7 +226,7 @@ public partial class WorkspaceWindow
                     "Continue to instructions");
                 if(gate.ShowDialog()!=true){reason=gate.Reason;break;}
                 ReviewModuleResult result=ReviewRunner.Run(this,module.Code,full,_runs,_consoleMode,_checkedGeneration,_precheckReused);
-                if(grant is not null)await Task.Run(()=>_auth!.AppendAssessmentModule(grant,result.Code,result.Completed,result.Summary,result.Payload));
+                if(grant is not null)await SaveModuleResult(_auth!,grant,result);
                 rows.Add(new(result.Code,result.Completed,result.Summary,result.Payload));
                 if(_consoleMode&&result.Completed&&result.VerifiedGeneration>=0)
                 {
