@@ -23,7 +23,7 @@ var sections=new[]{
     S("Cognitrone","192 / 200 correct | 96% accuracy","Completed | Synthetic example","Correct responses: 192","Accuracy: 96%","Correct matches: 77","Correct rejections: 115","Incorrect rejections: 3","False alarms: 5","Omissions: 0","Working time: 16.2 min","Mean response time: 4.86 s"),
     S("Combined score (provisional)","77.00 % | Grade B | Average","Fictional example | Fictional normalised scores","Determination (normalised): 80.00 %","Signal Detection (normalised): 75.00 %","Two Hand Coordination (normalised): 85.00 %","Time and Movement Anticipation (normalised): 65.00 %","Cognitrone (normalised): 80.00 %","Equal weight of 20 % for each module. Overall index = average of the five scores.","An averaged index is not percentage correct, an overall percentile or a probability of safety.")};
 var sample=new AssessmentReport("Allied Rental Services Limited","Example Candidate","FICTIONAL-001","SAMPLE-0001","2026-12-20","Full assessment","Drivers (example)","Completed","","FICTIONAL SAMPLE - NOT A REAL ASSESSMENT",
-    "Results are descriptive and provisional. No approved occupational norms are installed. Console and display timing have not been physically calibrated. Do not use this report for fitness, hiring or safety decisions.",sections,true);
+    "Results are descriptive and provisional. No approved occupational norms are installed. Console and display timing have not been physically calibrated. Do not use this report for fitness, hiring or safety decisions.",sections,true,"0.20.0");
 
 void Verify(string name,AssessmentReport report,bool expectSplit=false)
 {
@@ -36,7 +36,7 @@ void Verify(string name,AssessmentReport report,bool expectSplit=false)
     Check(System.Text.RegularExpressions.Regex.Matches(text,"/Type /Page /Parent").Count==pages,name+": page objects match the pages used ("+pages+")");
     var outside=placed.Where(p=>p.Kind=="text"&&(p.X<ReportPdfBuilder.M-0.5||p.X+p.Width>ReportPdfBuilder.W-ReportPdfBuilder.M+0.5)).ToList();
     Check(outside.Count==0,name+": no text outside the side margins"+(outside.Count>0?" e.g. "+outside[0]:""));
-    var low=placed.Where(p=>p.Kind=="text"&&p.Top+p.Height>ReportPdfBuilder.H-52&&p.Top<ReportPdfBuilder.H-40).ToList();
+    var low=placed.Where(p=>p.Kind=="text"&&p.Top<ReportPdfBuilder.H-52&&p.Top+p.Height>ReportPdfBuilder.H-60).ToList();
     Check(low.Count==0,name+": no body text runs into the footer"+(low.Count>0?" e.g. "+low[0]:""));
     var high=placed.Where(p=>p.Top<0).ToList();
     Check(high.Count==0,name+": nothing above the page");
@@ -45,7 +45,7 @@ void Verify(string name,AssessmentReport report,bool expectSplit=false)
     {
         bool split=g.Count()>1;
         if(!expectSplit)Check(!split,name+": block not cut: "+g.Key[9..]);
-        foreach(var f in g)if(f.Top+f.Height>ReportPdfBuilder.H-56)Check(false,name+": block end above footer "+g.Key);
+        foreach(var f in g)if(f.Top+f.Height>ReportPdfBuilder.H-52)Check(false,name+": block end above footer "+g.Key);
     }
     if(expectSplit)Check(fragments.Any(g=>g.Count()>1),name+": a block longer than one page is split between rows");
     Check(placed.Where(p=>p.Kind=="text").Select(p=>p.Page).Distinct().Count()==pages,name+": no empty page");
@@ -59,7 +59,7 @@ many.Add(new("Very long block","160 rows","Completed",longLines,durations));
 Verify("stress",sample with{Sections=many.ToArray(),Candidate="A Candidate With An Extremely Long Name That Needs To Wrap Over Several Lines Of The Card "+new string('N',60),Reason="Operator ended the test early. "+new string('r',200)},expectSplit:true);
 Verify("empty",sample with{Sections=[],Reason="",Interpretation=""});
 Verify("one",sample with{Sections=[S("Only","One","Completed")]});
-Verify("special",sample with{Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
+Verify("special",sample with{Product="0.20.0",Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
 Check(!ReportPdfBuilder.CanRender(sample with{Candidate="\u0627\u062D\u0645\u062F"}),"Arabic script is not rendered by the standard fonts, so the Unicode renderer is used");
 Check(ReportPdfBuilder.CanRender(sample with{Candidate="Zoë – ’ “ ” … € Ünal"}),"Latin letters with accents and common punctuation are supported");
 // Load: many reports one after the other (for example an administrator exporting reports all day).

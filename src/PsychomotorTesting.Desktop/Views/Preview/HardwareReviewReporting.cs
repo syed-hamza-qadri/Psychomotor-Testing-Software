@@ -94,7 +94,7 @@ public partial class WorkspaceWindow
             interpretation=interpretation.Replace("No approved overall grade or occupational norms are installed.","The combined score uses reference data installed on this computer and has not been validated for occupational use.");
         return new(demo?"Allied Rental Services Limited":_organization,s.Candidate,s.CandidateId,s.Id,s.Date,s.Mode,norm,s.Status,s.Reason,
             demo?"FICTIONAL SAMPLE — NOT A REAL ASSESSMENT":s.Mode=="Practice"?"PRACTICE ONLY — NOT A VALIDATED ASSESSMENT":"DEVELOPMENT REVIEW — NOT A VALIDATED FITNESS REPORT",
-            interpretation,withCombined,demo);
+            interpretation,withCombined,demo,System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");
     }
     private static double?[]? ReadRunTimes(AssessmentModuleSummary item,bool demo)
     {

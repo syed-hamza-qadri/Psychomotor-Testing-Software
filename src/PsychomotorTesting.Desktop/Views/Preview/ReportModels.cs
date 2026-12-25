@@ -5,4 +5,4 @@ namespace PsychomotorTesting.Desktop.Views.Preview;
 internal sealed record ReportSection(string Title,string Summary,string Status,string[] Lines,double?[]? RunTimes=null);
 
 // Everything a printed report needs. It holds text only, so a report can be built and tested without any window.
-internal sealed record AssessmentReport(string Organization,string Candidate,string CandidateId,string Session,string Date,string Mode,string Norm,string Status,string Reason,string Warning,string Interpretation,ReportSection[] Sections,bool Demo);
+internal sealed record AssessmentReport(string Organization,string Candidate,string CandidateId,string Session,string Date,string Mode,string Norm,string Status,string Reason,string Warning,string Interpretation,ReportSection[] Sections,bool Demo,string Product="");

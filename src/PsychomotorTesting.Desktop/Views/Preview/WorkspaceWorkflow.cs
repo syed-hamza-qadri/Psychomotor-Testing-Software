@@ -338,6 +338,20 @@ public partial class WorkspaceWindow
         finally{opening.Close();}
         if(!_ending&&version==_pageVersion)ShowReport(s,outcomes,norm,false);
     }
+    // One detail line of a report on screen: "Label: value" as two columns with a thin line under it, or a plain note.
+    // The same rule is used by the PDF (ReportPdfBuilder), so the screen and the PDF read the same way.
+    private static FrameworkElement ReportLine(string line)
+    {
+        var border=new Border{BorderBrush=PreviewUi.BorderBrush,BorderThickness=new Thickness(0,0,0,1),Padding=new Thickness(0,7,0,7)};
+        int cut=line.IndexOf(": ",StringComparison.Ordinal);
+        if(cut<=0||cut>48){border.Child=Note(line);return border;}
+        var grid=new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(260)});
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        var label=Note(line[..cut]);var value=Text(line[(cut+2)..],13);Grid.SetColumn(value,1);
+        grid.Children.Add(label);grid.Children.Add(value);
+        border.Child=grid;return border;
+    }
     private void ShowReport(PreviewSession s,IReadOnlyList<AssessmentModuleSummary> outcomes,string norm,bool demo)
     {
         ClearPage();Breadcrumb.Text="Workspace  /  Results & reports  /  "+(demo?"Sample report":s.Id);
@@ -354,7 +368,8 @@ public partial class WorkspaceWindow
         foreach(var section in report.Sections)
         {
             var content=Stack(Heading(section.Title),Gap(6),Text(section.Summary,16,true),Gap(5),Note(section.Status));
-            foreach(var line in section.Lines)content.Children.Add(Text(line,13));
+            content.Children.Add(Gap(6));
+            foreach(var line in section.Lines)if(!string.IsNullOrWhiteSpace(line))content.Children.Add(ReportLine(line));
             if(section.RunTimes is { } times)
             {
                 content.Children.Add(Gap(10));content.Children.Add(Text("Comparable scored run durations",15,true));
