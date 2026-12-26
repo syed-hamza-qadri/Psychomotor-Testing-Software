@@ -18,6 +18,8 @@ Windows desktop application (WPF, .NET 10) for the five psychomotor modules: DT,
 
 One click: double click `Start_Software.bat`. It builds and starts the application with `--auth-staging`. If the build fails the window stays open so the message can be read.
 
+Login accounts are kept on each computer (in `%LOCALAPPDATA%\EnduraLogics\ARSL-Psychomotor\AuthStaging-v1`), not in this folder. If you cannot sign in because the accounts belong to another computer or an older build, close the software and double click `Reset_Login_Data.bat`. It moves the old login data to a backup folder (nothing is deleted). Then start the software and use Create first administrator.
+
 By hand:
 
 Open PowerShell in this folder.
