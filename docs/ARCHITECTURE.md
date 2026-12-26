@@ -1,6 +1,6 @@
 # Architecture
 
-This page says how the code is laid out today, and what is planned. It describes the v20 tree.
+This page says how the code is laid out today, and what is planned. It describes the tree of version 1.0.0.
 
 ## Projects
 
