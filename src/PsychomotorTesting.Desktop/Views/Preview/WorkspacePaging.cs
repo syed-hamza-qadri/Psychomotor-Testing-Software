@@ -56,7 +56,10 @@ public partial class WorkspaceWindow
         delay.Tick+=(_,_)=>{delay.Stop();index=0;Refresh();};
         if(search!=null)search.TextChanged+=(_,_)=>{delay.Stop();delay.Start();};
         if(filter!=null)filter.SelectionChanged+=(_,_)=>{delay.Stop();index=0;Refresh();};
-        return new(Row(prev,next,Button("Refresh",Refresh),status),Refresh,t=>{target=t;var cell=new Grid();cell.Children.Add(t);cell.Children.Add(skeleton);return cell;});
+        status.VerticalAlignment=VerticalAlignment.Center;
+        var controls=Row(prev,next,Button("Refresh",Refresh),status);
+        status.Margin=new Thickness(8,0,0,8);controls.Margin=new Thickness(0,16,0,0);
+        return new(controls,Refresh,t=>{target=t;var cell=new Grid();cell.Children.Add(t);cell.Children.Add(skeleton);return cell;});
     }
     private Task<WorkspacePage<PreviewCandidate>> CandidatePage(int page,string query,string? norm=null)
         =>Task.Run(()=>

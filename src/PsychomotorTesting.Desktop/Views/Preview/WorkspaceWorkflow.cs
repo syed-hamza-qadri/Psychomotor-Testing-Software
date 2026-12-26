@@ -277,17 +277,17 @@ public partial class WorkspaceWindow
                 var saved=await Task.Run(()=>_auth!.SearchAssessmentReviews(_session!,"",null,null,0,6));
                 _sessions.Clear();_sessions.AddRange(saved.Rows.Reverse().Select(ToPreviewSession));_reviewTotal=saved.Total;
             }
-            catch(Exception ex){DiagnosticLog.Fault("review-list-refresh",ex);Notice("Review list refresh failed. Open Results & reports to retry.");}
+            catch(Exception ex){DiagnosticLog.Fault("review-list-refresh",ex);Notice("Review list refresh failed. Open Results & Reports to retry.");}
             finally{_modalOpen=false;PageHost.IsEnabled=true;}
         }
-        Navigate("Results & reports");
+        Navigate("Results & Reports");
         if(!persisted)Notice("Review storage or module error. Check saved session status before continuing.");
         else if(completed)Notice("Review completed.");
         else{FooterStatus.Text="Review ended; completed modules retained.";Toast("Review ended. Completed modules are retained.");}
     }
     private void Results()
     {
-        PageHeader("Results & reports","Review stored development metrics. Hardware and keyboard results are development records, not validated assessments.");
+        PageHeader("Results & Reports","Review stored development metrics. Hardware and keyboard results are development records, not validated assessments.");
         var filter=Select(new[]{"All sessions","Practice","Full assessment"},0,220);
         var search=Input("",300);
         var table=SessionTable(_sessions);
@@ -360,8 +360,8 @@ public partial class WorkspaceWindow
     }
     private void ShowReport(PreviewSession s,IReadOnlyList<AssessmentModuleSummary> outcomes,string norm,bool demo)
     {
-        ClearPage();Breadcrumb.Text="Workspace  /  Results & reports  /  "+(demo?"Sample report":s.Id);
-        BackLink(()=>Navigate("Results & reports"));
+        ClearPage();Breadcrumb.Text="Workspace  /  Results & Reports  /  "+(demo?"Sample report":s.Id);
+        BackLink(()=>Navigate("Results & Reports"));
         PageHeader(demo?"Sample Assessment Report":"Assessment Report",demo?"Fictional example — not a stored candidate or assessment.":s.Id+"  •  "+s.Date);
         var report=BuildReport(s,outcomes,norm,demo);
         Add(Card(Stack(Heading(report.Organization),Gap(5),Text(s.Candidate,24,true),
@@ -397,7 +397,7 @@ public partial class WorkspaceWindow
             }
             Add(Card(content));
         }
-        Add(Card(Stack(Heading("Interpretation"),Gap(7),Note(report.Interpretation),Gap(12),Button("Back to results",()=>Navigate("Results & reports")))));
+        Add(Card(Stack(Heading("Interpretation"),Gap(7),Note(report.Interpretation),Gap(12),Button("Back to results",()=>Navigate("Results & Reports")))));
     }
     private void Settings()
     {
