@@ -62,7 +62,7 @@ many.Add(new("Very long block","160 rows","Completed",longLines,durations));
 Verify("stress",sample with{Sections=many.ToArray(),Candidate="A Candidate With An Extremely Long Name That Needs To Wrap Over Several Lines Of The Card "+new string('N',60),Reason="Operator ended the test early. "+new string('r',200)},expectSplit:true);
 Verify("empty",sample with{Sections=[],Reason="",Interpretation=""});
 Verify("one",sample with{Sections=[S("Only","One","Completed")]});
-Verify("special",sample with{Product="0.20.0",Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
+Verify("special",sample with{Product="1.0.0",Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
 Check(!ReportPdfBuilder.CanRender(sample with{Candidate="\u0627\u062D\u0645\u062F"}),"Arabic script is not rendered by the report font, so the Unicode renderer is used");
 Check(ReportPdfBuilder.CanRender(sample with{Candidate="Zoë – ’ “ ” … € Ünal"}),"Latin letters with accents and common punctuation are supported");
 // Load: many reports one after the other (for example an administrator exporting reports all day).

@@ -30,8 +30,6 @@ dotnet build -c Debug
 dotnet run --project .\src\PsychomotorTesting.Desktop -c Debug -- --auth-staging
 ```
 
-If restore stops with NU1004 (lock files record project version 1.0.0, build version is 0.20.0), run `dotnet restore --force-evaluate` once and keep the updated lock files.
-
 First start: choose Create first administrator. There is no default password. Use fictional records only.
 
 ## More documents
@@ -71,4 +69,4 @@ Database and key are stored under `%LOCALAPPDATA%\EnduraLogics\ARSL-Psychomotor\
 
 ## Version
 
-Build version is 0.20.0 (`Directory.Build.props`). The same number is also typed separately in the About page and the report record, and the splash screen says 1.0.0; these are not linked yet.
+Build version is 1.0.0 (`Directory.Build.props`), the first version delivered to the client. The same number is also typed separately in the About page, the report record and the splash screen; these are not linked to the build version yet.

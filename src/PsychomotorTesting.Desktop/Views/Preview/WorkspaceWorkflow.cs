@@ -543,7 +543,7 @@ public partial class WorkspaceWindow
         Add(tabs,Gap(6));
         if(_aboutSection=="Company")CompanyAbout();else ManufacturerAbout();
         Add(Card(Stack(Heading("Application"),Gap(),Text("Psychomotor Testing",17,true),
-            Note("Software version: 0.20.0 (hardware review)"),Note("Hardware and firmware version: not connected"))));
+            Note("Software version: 1.0.0 (hardware review)"),Note("Hardware and firmware version: not connected"))));
     }
     private string _aboutSection="Company";
 
