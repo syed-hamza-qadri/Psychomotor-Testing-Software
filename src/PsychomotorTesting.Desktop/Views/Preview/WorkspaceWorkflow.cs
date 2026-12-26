@@ -214,19 +214,22 @@ public partial class WorkspaceWindow
         var rows=new List<AssessmentModuleSummary>();
         bool completed=false;string reason="Operator ended the review.";
         bool persisted=true;
+        AssessmentShell shell=new(this);
         _modalOpen=true;PageHost.IsEnabled=false;
         try
         {
+            shell.Show();shell.ShowStatus("Preparing assessment...");
             Notice("Preparing assessment...");
-            if(Live){var preparing=BusyToast("Preparing assessment…");try{grant=await Task.Run(()=>_auth!.BeginAssessmentReview(_session!,candidate.Id,full,modules.Select(m=>m.Code).ToArray()));id=grant.Id;}finally{preparing.Close();}}
+            if(Live){grant=await Task.Run(()=>_auth!.BeginAssessmentReview(_session!,candidate.Id,full,modules.Select(m=>m.Code).ToArray()));id=grant.Id;}
             for(int i=0;i<modules.Length;i++)
             {
                 var module=modules[i];
-                var gate=new AssessmentReviewDialog(this,$"{module.Name}",
+                if(!await shell.AskAsync($"{module.Name}",
                     $"Module {i+1} of {modules.Length}. Operator: ensure the candidate is ready. Instructions follow; practice can be skipped in full assessments. Input: {(_consoleMode?"Physical console":"Keyboard review")}.",
-                    "Continue to instructions");
-                if(gate.ShowDialog()!=true){reason=gate.Reason;break;}
-                ReviewModuleResult result=ReviewRunner.Run(this,module.Code,full,_runs,_consoleMode,_checkedGeneration,_precheckReused);
+                    "Continue to instructions")){reason=shell.Reason;break;}
+                shell.ShowStatus("Module in progress...");
+                ReviewModuleResult result=ReviewRunner.Run(shell,module.Code,full,_runs,_consoleMode,_checkedGeneration,_precheckReused);
+                shell.ShowStatus("Saving result...");
                 if(grant is not null)await SaveModuleResult(_auth!,grant,result);
                 rows.Add(new(result.Code,result.Completed,result.Summary,result.Payload));
                 if(_consoleMode&&result.Completed&&result.VerifiedGeneration>=0)
@@ -239,7 +242,7 @@ public partial class WorkspaceWindow
                 if(!result.Completed)
                 {
                     reason=result.EndReason??"Module incomplete or interrupted. Remaining modules were not started.";
-                    if(result.EndReason is null)ThemedDialog.Info(this,"Module incomplete","The remaining modules will not start. Completed results are retained.");
+                    if(result.EndReason is null)ThemedDialog.Info(shell,"Module incomplete","The remaining modules will not start. Completed results are retained.");
                     break;
                 }
             }
@@ -249,11 +252,13 @@ public partial class WorkspaceWindow
         catch(Exception ex){DiagnosticLog.Fault("assessment-workflow",ex);reason="Review interrupted by a storage or module error.";persisted=false;}
         finally
         {
+            shell.ShowStatus("Finishing assessment...");
             if(grant is not null)
             {
                 try{await Task.Run(()=>_auth!.FinishAssessmentReview(grant,completed,reason));}
                 catch(Exception ex){DiagnosticLog.Fault("assessment-finalize",ex);persisted=false;}
             }
+            shell.Finish();
             _modalOpen=false;PageHost.IsEnabled=true;
         }
         if(!Live)
