@@ -163,7 +163,7 @@ public partial class WorkspaceWindow
         var axis=Text("Waiting for joystick data",13);
         var axisHead=Text("JOYSTICKS",11,true,B("#6F5F62"));axisHead.Margin=new Thickness(0,0,0,8);
         var axisBox=new Border{Child=axis,Background=B("#F7F3F2"),CornerRadius=new CornerRadius(10),Padding=new Thickness(14,12,14,12)};
-        var acknowledgment=Check("I have checked the controls and will use fictional candidate data only.");
+        var acknowledgment=Check("I have checked the controls.");
         int minX=4095,maxX=0,minY=4095,maxY=0;long generation=-1;
         bool connecting=false;
         bool Ready(ConsoleLink.Snapshot c)=>c.Fresh&&Released(c)&&c.Generation==generation&&
@@ -208,7 +208,7 @@ public partial class WorkspaceWindow
             bool ready=Ready(c);
             proceed.IsEnabled=!connecting&&continueAction!=null&&acknowledgment.IsChecked==true&&(!physical||ready);
             if(physical&&c.Invalid>0)messages.Text="Unexpected serial messages. Verify firmware protocol, then reconnect.";
-            acknowledgment.Content=physical?"I have checked the controls and will use fictional candidate data only.":"Keyboard simulation only. I will use fictional candidate data.";
+            acknowledgment.Content=physical?"I have checked the controls.":"I will use the keyboard without the console.";
         }
         mode.SelectionChanged+=(_,_)=>{acknowledgment.IsChecked=false;Update();}; acknowledgment.Checked+=(_,_)=>Update();acknowledgment.Unchecked+=(_,_)=>Update();
         ports.SelectionChanged+=(_,_)=>Update();
@@ -349,7 +349,7 @@ public partial class WorkspaceWindow
     }
     private void Results()
     {
-        PageHeader("Results & reports","Review stored development metrics. Hardware and keyboard results are development records, not validated assessments.");
+        PageHeader("Results & reports","Review stored sessions and open the assessment reports.");
         var filter=Select(new[]{"All sessions","Practice","Full assessment"},0,220);
         var search=Input("",300);
         var table=SessionTable(_sessions);
@@ -490,7 +490,7 @@ public partial class WorkspaceWindow
         var table=Table(_accounts.ToArray(),("Account","Username",1.5),("Role","Role",1),("State","Status",1));
         Add(Card(Stack(Heading("User accounts"),Gap(),table,Gap(),Row(Field("Preview username",username),Field("Role",role)),
             Button("Add preview user",()=>{if(string.IsNullOrWhiteSpace(username.Text)||_accounts.Any(a=>a.Username.Equals(username.Text.Trim(),StringComparison.OrdinalIgnoreCase)))
-                {status.Text="Enter a unique fictional username.";return;}
+                {status.Text="Enter a unique username.";return;}
                 _accounts.Add(new(username.Text.Trim(),(string)role.SelectedItem,"Preview only"));table.ItemsSource=_accounts.ToArray();username.Clear();
                 status.Text="Preview entry added. No account or credentials were created.";},true),Gap(),status,Gap(),
             Note("Password setup, role enforcement, lockouts and audit logs will be connected to the authentication service. No credentials are stored here."))));
@@ -630,7 +630,7 @@ public partial class WorkspaceWindow
         Add(tabs,Gap(6));
         if(_aboutSection=="Company")CompanyAbout();else ManufacturerAbout();
         Add(Card(Stack(Heading("Application"),Gap(),Text("Psychomotor Testing",17,true),
-            Note("Software version: 1.1.0 (hardware review)"),Note("Hardware and firmware version: not connected"))));
+            Note("Software version: 1.1.0"),Note("Hardware and firmware version: not connected"))));
     }
     private string _aboutSection="Company";
 

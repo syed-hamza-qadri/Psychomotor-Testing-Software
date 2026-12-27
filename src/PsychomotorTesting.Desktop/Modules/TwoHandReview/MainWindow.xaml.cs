@@ -130,7 +130,7 @@ public partial class MainWindow : Window
     private void UpdateFooter()
     {
         if(footer==null)return;
-        footer.Text=(hardware?(serial.Fresh?"Console input active":serial.Status):"Keyboard review")+"  ·  Development review — not validated scoring";
+        footer.Text=(hardware?(serial.Fresh?"Console input active":serial.Status):"Keyboard review");
     }
     private void Setup()
     {

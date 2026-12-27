@@ -85,10 +85,10 @@ public partial class WorkspaceWindow : Window
         {
             _role=_session!.Mode.ToString(); UserLabel.Text=_session.Username; RoleLabel.Text=_role; AvatarLabel.Text=_role.Length>0?_role[..1]:"";
             UpdateNavigation();
-            Title="Psychomotor Testing | Hardware review";
+            Title="Psychomotor Testing";
             ModeBannerTitle.Text="Hardware review";
-            ModeBanner.Text="Encrypted workspace. Use fictional records only; hardware timing and grading norms are not validated.";
-            FooterMode.Text="Local encrypted workspace · Hardware review";
+            ModeBannerRow.Visibility=Visibility.Collapsed;
+            FooterMode.Text="Local encrypted workspace";
             _expiryTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
             _expiryTimer.Tick+=async (_,_)=>await VerifySession();
             _expiryTimer.Start();
@@ -243,7 +243,7 @@ public partial class WorkspaceWindow : Window
         var metrics = new System.Windows.Controls.Primitives.UniformGrid { Columns=3 };
         var metricCards = new[]{
             Metric("Candidates",(Live?_candidateTotal:_candidates.Count).ToString(),Live?"Stored candidate profiles":"Registered preview profiles","\uE716"),
-            Metric("Sessions",(Live?_reviewTotal:_sessions.Count).ToString(),Live?"Stored development reviews":"Practice and assessment previews","\uE787"),
+            Metric("Sessions",(Live?_reviewTotal:_sessions.Count).ToString(),Live?"Stored sessions":"Practice and assessment previews","\uE787"),
             Metric("Assessment modules","5","Console and keyboard review","\uE80F")};
         for(var i=0;i<metricCards.Length;i++)
         {
@@ -301,7 +301,7 @@ public partial class WorkspaceWindow : Window
         if(existing is not null&&!CanEdit){Navigate("Candidates");return;}
         void GoBack(){if(existing!=null)CandidateProfile(existing);else Navigate(origin);}
         BackLink(GoBack);
-        PageHeader(existing==null?"Register candidate":"Edit candidate",Live?"Use fictional details only. Changes are saved in encrypted staging storage.":"Use fictional details in this preview. Information is held in memory only.");
+        PageHeader(existing==null?"Register candidate":"Edit candidate",Live?"Details are saved in the encrypted database.":"Use fictional details in this preview. Information is held in memory only.");
         var id=Input(existing?.Id??"Assigned automatically"); id.IsReadOnly=true; var name=Input(existing?.Name??""); name.MaxLength=120;
         var dob=new BirthDateFields(existing?.BirthDate);
         var cnic=new CnicEditor(existing?.Cnic);
@@ -311,7 +311,7 @@ public partial class WorkspaceWindow : Window
         var norms=CandidateNormGroups.All.ToArray();
         var norm=Select(norms,Math.Max(0,Array.IndexOf(norms,existing?.NormGroup??"General")));
         var notes=Input(existing?.Notes??"",620); notes.MaxLength=2000; notes.AcceptsReturn=true;notes.MinHeight=78;notes.TextWrapping=TextWrapping.Wrap;
-        var consent=Check(Live?"Candidate consent recorded (fictional staging only)":"Candidate consent recorded (fictional preview only)",existing?.Consent??false);
+        var consent=Check(Live?"Candidate consent recorded":"Candidate consent recorded (fictional preview only)",existing?.Consent??false);
         var error=Text("",13,false,B("#9B1226"));
         consent.Checked+=(_,_)=>{if(error.Text=="Record candidate consent before saving.")error.Text="";};
         Border? formCard=null;

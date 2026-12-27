@@ -157,7 +157,6 @@ public partial class MainWindow:Window
         ports=new ComboBox{ItemsSource=SerialInput.Ports(),MinHeight=36};if(ports.Items.Count>0)ports.SelectedIndex=0;p.Children.Add(ports);
         p.Children.Add(Button("Connect selected port",()=>{if(ports.SelectedItem is string port){serial.Connect(port);hw.IsChecked=true;}}));status=Text("",14,Muted);p.Children.Add(status);
         p.Children.Add(Button("Practice session",()=>Setup(false),true));p.Children.Add(Button("Full test session • 9 min scored",()=>Setup(true),true));p.Children.Add(Button("Close review",Close));
-        p.Children.Add(Text("Development review only. Use fictional data; timing and scores are not validated.",13,Muted));
     }
     private void Setup(bool fullSession)
     {

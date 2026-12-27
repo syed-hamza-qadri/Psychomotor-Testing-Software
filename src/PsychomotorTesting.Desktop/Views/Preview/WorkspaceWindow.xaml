@@ -48,7 +48,7 @@
      <TextBlock x:Name="Breadcrumb" Foreground="#6F5F62" FontSize="14" VerticalAlignment="Center"/>
     </DockPanel>
    </Border>
-   <Border Grid.Row="1" Background="#F5F2F1" Padding="36,14,36,0">
+   <Border x:Name="ModeBannerRow" Grid.Row="1" Background="#F5F2F1" Padding="36,14,36,0">
     <Border CornerRadius="10" BorderBrush="#F0DDB0" BorderThickness="1" Background="#FEF8E8" Padding="14,9">
      <DockPanel LastChildFill="True">
       <TextBlock x:Name="ModeBannerTitle" DockPanel.Dock="Left" Text="UI preview" FontWeight="SemiBold" Foreground="#7A4E00" FontSize="12" Margin="0,0,12,0"/>

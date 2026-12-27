@@ -80,7 +80,7 @@ internal static class ReportPdfWriter
         void EndPage()
         {
             Rect(Rule,Margin,1060,Width-2*Margin,1);
-            Draw(report.Demo?"FICTIONAL SAMPLE · NOT A REAL ASSESSMENT":"CONFIDENTIAL · DEVELOPMENT REVIEW",Margin,1073,540,12,Muted,true);
+            Draw(report.Demo?"FICTIONAL SAMPLE · NOT A REAL ASSESSMENT":"CONFIDENTIAL",Margin,1073,540,12,Muted,true);
             Draw("Page "+(pages.Count+1),690,1073,65,12,Muted);
             dc.Close();
             int px=(int)Math.Ceiling(Width*Dpi/96),py=(int)Math.Ceiling(Height*Dpi/96);

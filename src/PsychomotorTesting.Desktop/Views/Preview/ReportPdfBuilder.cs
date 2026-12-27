@@ -96,7 +96,7 @@ internal static class ReportPdfBuilder
             Record(x,top,ReportFontMetrics.Width(text,size,bold),LineHeight(size),"text");
         }
         string product=string.IsNullOrWhiteSpace(report.Product)?"Psychomotor Testing Software":"Psychomotor Testing Software v"+report.Product;
-        string footerLeft=report.Demo?"FICTIONAL SAMPLE - NOT A REAL ASSESSMENT":"CONFIDENTIAL - DEVELOPMENT REVIEW";
+        string footerLeft=report.Demo?"FICTIONAL SAMPLE - NOT A REAL ASSESSMENT":"CONFIDENTIAL";
         void NewPage()
         {
             sb=new StringBuilder();pages.Add(sb);page=pages.Count;

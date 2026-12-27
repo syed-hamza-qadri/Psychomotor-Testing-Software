@@ -383,12 +383,12 @@ public partial class MainWindow : Window
         {
             var m=Scoring.Calculate(scored,rules);
             p.Children.Add(Text($"{m.Correct} / 200   •   {m.Accuracy:0.0}% accuracy",28,Ink,true));
-            p.Children.Add(Text($"Provisional grade: {m.Grade}  |  {m.Completed}/200 items completed",19,Muted));
+            var cogScore=m.Completed==200?PsychomotorTesting.Core.Scoring.CogScoring.Score(m.Hits,m.CorrectRejections):null;
+            p.Children.Add(Text(cogScore is double cogValue?$"Score: {PsychomotorTesting.Core.Scoring.Grades.Round2(cogValue):0.00} %  |  Grade {PsychomotorTesting.Core.Scoring.Grades.Lookup(cogValue).Grade}  |  {m.Completed}/200 items completed":$"{m.Completed}/200 items completed",19,Muted));
             p.Children.Add(Text(m.SpeedComment,19,m.SpeedInterpretable?Ink:Warn,true));
             p.Children.Add(Text($"Matching: {m.Hits}/80   •   Non-matching: {m.CorrectRejections}/120\nIncorrect rejection: {m.IncorrectRejections}   •   False alarm: {m.FalseAlarms}   •   Omitted: {m.Omitted}\nWorking time: {m.WorkingMinutes:0.00} min   •   Mean: {F(m.MeanSeconds," s")}\nCorrect match mean: {F(m.MeanHitSeconds," s")}   •   Correct non-match mean: {F(m.MeanRejectionSeconds," s")}\nMedian: {F(m.MedianSeconds," s")}   •   SD: {F(m.StdDevSeconds," s")}\nAbove {rules.SlowSeconds:0.##} s: {m.Slow} ({F(m.SlowPercent,"%")})",17));
             if(scored.Any(x=>x.Restarts>0))p.Children.Add(Text("Interrupted items were restarted; review exposure flags before interpreting results.",14,Warn));
         }
-        p.Children.Add(Text("Development thresholds only. Not validated for candidate selection or fitness decisions.",14,Muted));
         p.Children.Add(Button("Export review results (JSON)",Export,true));p.Children.Add(Button("Return to setup",Menu));p.Children.Add(Button("Close",Close));
     }
     private void Export()

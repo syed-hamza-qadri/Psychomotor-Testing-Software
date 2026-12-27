@@ -39,7 +39,7 @@ internal sealed class AccountSetupWindow : Window
             finally { _busy = false; Views.Preview.Motion.SetBusy(save, false); cancel.IsEnabled = true; }
         };
         Closing += (_,e) => { if (_busy) e.Cancel = true; };
-        var panel = Stack(Text(title,24,true),Gap(6),Note(passwordOptional?"Leave password blank to keep the current password. New passwords: 8–128 characters.":"Authentication staging. Use a unique test password of 8–128 characters."),
+        var panel = Stack(Text(title,24,true),Gap(6),Note(passwordOptional?"Leave password blank to keep the current password. New passwords: 8–128 characters.":"Use a unique password of 8–128 characters."),
             Gap(),Field("Username",username),Field("Password",password),Field("Confirm password",confirmation),
             status,Gap(6),Row(save,cancel));
         panel.Margin = new Thickness(26); Content = panel;

@@ -86,9 +86,9 @@ public partial class WorkspaceWindow
         }).ToArray();
         var combined=demo?ReportScoring.Example():ReportScoring.Combined(scoring);
         var withCombined=sections.Append(combined).ToArray();
-        string interpretation="Results are descriptive and provisional. Scores follow the Endura Logics scoring specification v1.3 (EL-PILOT-3.0), which is direct scoring without reference data. Console and display timing have not been physically calibrated. Do not use this report for fitness or employment decisions.";
+        string interpretation="Scores follow the Endura Logics scoring specification v1.3 (EL-PILOT-3.0), which is direct scoring without reference data. Console and display timing have not been physically calibrated. The grades are not a fitness determination.";
         return new(demo?"Allied Rental Services Limited":_organization,s.Candidate,s.CandidateId,s.Id,s.Date,s.Mode,norm,s.Status,s.Reason,
-            demo?"FICTIONAL SAMPLE — NOT A REAL ASSESSMENT":s.Mode=="Practice"?"PRACTICE ONLY — NOT A VALIDATED ASSESSMENT":"DEVELOPMENT REVIEW — NOT A VALIDATED FITNESS REPORT",
+            demo?"FICTIONAL SAMPLE — NOT A REAL ASSESSMENT":s.Mode=="Practice"?"PRACTICE ONLY — NOT AN ASSESSMENT RESULT":"ASSESSMENT REPORT",
             interpretation,withCombined,demo,System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");
     }
     private static string? ElapsedLine(AssessmentModuleSummary item)
@@ -161,7 +161,7 @@ public partial class WorkspaceWindow
         _modalOpen=true;var busy=NoToast;
         try
         {
-            if(!ThemedDialog.Confirm(this,"Export assessment report","The exported file is not encrypted. Keep it secure. This development report is not a validated fitness report.",csv?"Export CSV":"Save PDF"))return;
+            if(!ThemedDialog.Confirm(this,"Export assessment report","The exported file is not encrypted. Keep it secure.",csv?"Export CSV":"Save PDF"))return;
             var target=new SaveFileDialog{Filter=csv?"CSV report (*.csv)|*.csv":"PDF report (*.pdf)|*.pdf",
                 FileName=s.Id+(csv?".csv":".pdf"),AddExtension=true,DefaultExt=csv?".csv":".pdf",OverwritePrompt=false};
             if(target.ShowDialog(this)!=true)return;
@@ -174,7 +174,7 @@ public partial class WorkspaceWindow
                     if(value.TrimStart().StartsWith("=")||value.TrimStart().StartsWith("+")||value.TrimStart().StartsWith("-")||value.TrimStart().StartsWith("@")||value.StartsWith("\t")||value.StartsWith("\r"))value="'"+value;
                     return "\""+value.Replace("\"","\"\"")+"\"";
                 }
-                var rows=new List<string>{"Session,Candidate ID,Current norm group,Mode,Module,Input,Status,Summary,Details,Provisional grade"};
+                var rows=new List<string>{"Session,Candidate ID,Current norm group,Mode,Module,Input,Status,Summary,Details,Grade"};
                 foreach(var r in outcomes)
                 {
                     var d=Describe(r);

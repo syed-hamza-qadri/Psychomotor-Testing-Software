@@ -37,10 +37,10 @@ public partial class MainWindow : Window
                 _busy = false;
                 UpdateMode();
                 ShowStatus(_needsSetup
-                    ? "First run: create an administrator for authentication testing."
-                    : "Authentication staging — use test credentials only.");
+                    ? "First run: create an administrator account."
+                    : "");
             }
-            catch { _busy = true; UpdateMode(); ShowStatus("Authentication storage unavailable. Close the application and check the staging database."); }
+            catch { _busy = true; UpdateMode(); ShowStatus("Authentication storage unavailable. Close the application and check the database."); }
         };
         Deactivated += (_, _) => HidePassword();
         if (Content is UIElement hidden) Views.Preview.Motion.HideUntilLoaded(hidden);
@@ -73,7 +73,7 @@ public partial class MainWindow : Window
         _mode = _mode == SignInMode.Operator ? SignInMode.Administrator : SignInMode.Operator;
         HidePassword();
         UsernameInput.Clear(); PasswordInput.Clear(); VisiblePasswordInput.Clear();
-        ShowStatus(_auth is null ? "" : "Authentication staging — use test credentials only.");
+        ShowStatus("");
         UpdateMode(); UsernameInput.Focus();
     }
 
@@ -111,7 +111,7 @@ public partial class MainWindow : Window
         {
             _needsSetup = await Task.Run(_auth.RequiresAdministratorSetup);
             _busy = false; UpdateMode();
-            if (!_needsSetup) ShowStatus("Administrator created. Sign in using your test credentials.");
+            if (!_needsSetup) ShowStatus("Administrator created. Sign in with your new account.");
         }
         catch { _busy = true; UpdateMode(); ShowStatus("Unable to verify setup. Restart the application."); }
     }

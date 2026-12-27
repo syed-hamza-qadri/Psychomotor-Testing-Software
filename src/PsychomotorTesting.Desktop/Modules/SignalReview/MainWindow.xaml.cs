@@ -263,7 +263,8 @@ public partial class MainWindow : Window
         p.Children.Add(Text($"Hits: {m.Hits}   •   Misses: {m.Misses}",26,Ink,true));
         p.Children.Add(Text($"False alarm intervals: {m.FalseAlarmTrials}   •   Correct inaction: {m.CorrectInactions}\nFalse alarm presses: {m.FalseAlarmPresses}   •   Extra target presses: {m.ExtraTargetPresses}\nHit rate: {F(m.HitRate,"%")}   •   False alarm rate: {F(m.FalseAlarmRate,"%")}\nMean hit response: {F(m.MeanHitSeconds," s")}   •   Median: {F(m.MedianHitSeconds," s")}",17));
         if(lateFrames>0||results.Any(x=>x.Restarts>0))p.Children.Add(Text($"Review timing flags: {lateFrames} delayed render steps; restarted exposures: {results.Sum(x=>x.Restarts)}.",14,Warn));
-        p.Children.Add(Text("Raw development metrics. No validated grade or fitness conclusion.",14,Muted));
+        if(m.Completed==Plan.Intervals&&PsychomotorTesting.Core.Scoring.SignalScoring.Score(m.Hits,m.FalseAlarmTrials) is double signalScore)
+            p.Children.Add(Text($"Score: {PsychomotorTesting.Core.Scoring.Grades.Round2(signalScore):0.00} %  |  Grade {PsychomotorTesting.Core.Scoring.Grades.Lookup(signalScore).Grade}",19,Muted));
         p.Children.Add(Button("Export review data (JSON)",Export,true));p.Children.Add(Button("Return to setup",Menu));p.Children.Add(Button("Close review",Close));
     }
     private void Export()
