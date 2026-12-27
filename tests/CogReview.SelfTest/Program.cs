@@ -34,4 +34,13 @@ for(int seed=0;seed<100;seed++)
     Check(Scoring.Calculate(missing,rules).Omitted==1&&!Scoring.Calculate(missing,rules).SpeedInterpretable,"Omissions");
     Check(Scoring.Calculate(rows.Take(50).ToArray(),rules).Grade=="Incomplete","Partial");
 }
+{
+    // Saved progress: responses survive a JSON round trip and the plan is rebuilt identically from the seed.
+    var p=Generator.Create(777);
+    var rows=p.Scored.Take(60).Select(t=>Response.Create(t,t.Match,1.5,t.Number==10?1:0)).ToList();
+    var back=System.Text.Json.JsonSerializer.Deserialize<List<Response>>(System.Text.Json.JsonSerializer.Serialize(rows))!;
+    Check(back.Count==60&&back.Zip(rows).All(x=>x.First.Number==x.Second.Number&&x.First.Outcome==x.Second.Outcome&&x.First.Seconds==x.Second.Seconds&&x.First.Restarts==x.Second.Restarts&&x.First.LowerId==x.Second.LowerId),"Saved Cognitrone responses round trip");
+    var again=Generator.Create(777);
+    Check(again.Scored.Length==p.Scored.Length&&again.Scored.Zip(p.Scored).All(x=>x.First.Number==x.Second.Number&&x.First.Lower.Id==x.Second.Lower.Id&&x.First.Match==x.Second.Match),"Cognitrone plan is rebuilt from the seed");
+}
 Console.WriteLine("PASS — 100 seeded plans; counts, stability, uniqueness, match balance, accuracy and speed rules.");

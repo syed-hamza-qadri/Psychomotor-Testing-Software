@@ -6,32 +6,27 @@ for(int seed=0;seed<1000;seed++)
  Check(plan.Count==48,"Scored count");
  Check(plan.Select(t=>t.Number).SequenceEqual(Enumerable.Range(1,48)),"Trial numbering");
  Check(plan.GroupBy(t=>t.Path).Count()==3&&plan.GroupBy(t=>t.Path).All(g=>g.Count()==16),"Paths balanced");
- Check(plan.GroupBy(t=>t.SpeedBand).Count()==3&&plan.GroupBy(t=>t.SpeedBand).All(g=>g.Count()==16),"Speed bands balanced");
+ Check(plan.Take(24).All(t=>t.TimingOnly)&&plan.Skip(24).All(t=>!t.TimingOnly),"Phase 1 is 24 time only trials, phase 2 is 24 time and direction trials");
+ foreach(var half in new[]{plan.Take(24),plan.Skip(24)})
+  Check(half.GroupBy(t=>t.Path).Count()==3&&half.GroupBy(t=>t.Path).All(g=>g.Count()==8)&&half.GroupBy(t=>t.Heading).All(g=>g.Count()==3),"Each phase has 8 straight, 8 diagonal and 8 sinusoidal paths over all headings");
+ Check(plan.Where(t=>t.Path==Shape.Straight).All(t=>t.Heading%2==0&&t.Drift==0)&&plan.Where(t=>t.Path==Shape.Diagonal).All(t=>t.Heading%2==1&&t.Drift!=0),"Straight uses axis headings, diagonal uses diagonal headings");
+ Check(plan.GroupBy(t=>t.SpeedBand).Count()==3&&plan.GroupBy(t=>t.SpeedBand).All(g=>g.Count()>=14&&g.Count()<=18),"Speed bands about balanced");
  Check(plan.GroupBy(t=>t.Heading).Count()==8&&plan.GroupBy(t=>t.Heading).All(g=>g.Count()==6),"Headings balanced");
- Check(plan.GroupBy(t=>t.Heading).All(g=>g.GroupBy(t=>t.Path).All(h=>h.Count()==2)&&g.GroupBy(t=>t.SpeedBand).All(h=>h.Count()==2)),"Heading/path/speed balance");
- Check(plan.Skip(36).Count(t=>t.SpeedBand==2)==8&&plan.Take(36).All(t=>!t.LateBoost)&&plan.Skip(36).Count(t=>t.LateBoost)==6&&plan[^1].LateBoost,"Late speed progression");
- Check(plan.Count(t=>t.Vertical)==24,"Axes balanced");
+ Check(plan.Take(42).All(t=>!t.LateBoost)&&plan.Skip(42).Count(t=>t.LateBoost)>=2&&plan[^1].LateBoost&&plan[^1].SpeedBand==2,"Late speed progression");
+ Check(plan.Count(t=>t.Vertical)>=18&&plan.Count(t=>t.Vertical)<=30,"Both axes used");
  Check(plan.SequenceEqual(Plan.Create(seed,false)),"Seed reproducibility");
  foreach(var t in plan.Concat(Plan.Create(seed,true)))
  {
   Check(t.HideSeconds>0 && t.HideSeconds<t.CrossingSeconds,"Hide before crossing");
-  if(t.Path!=Shape.Sinusoidal) {
-  Check((t.HideFraction-t.StraightFromFraction)*t.CrossingSeconds>=1,"Visible straight approach for at least one second");
-  var (hx,hy)=t.Screen(t.HideFraction);
-  var (sx,sy)=t.Screen(t.StraightFromFraction);
-  for(int i=0;i<=100;i++)
+  if(t.Path!=Shape.Sinusoidal)
   {
-   double f=t.StraightFromFraction+(1-t.StraightFromFraction)*i/100.0;
-   var (px,py)=t.Screen(f);
-   double k=(f-t.StraightFromFraction)/(t.HideFraction-t.StraightFromFraction);
-   Check(Math.Abs(px-(sx+k*(hx-sx)))<1e-8&&Math.Abs(py-(sy+k*(hy-sy)))<1e-8,"Constant heading and velocity before and after hiding");
-  }
-  }
-  if(t.Path==Shape.Curve)
-  {
-   double a=t.StraightFromFraction;
-   var mid=t.Across(a*.5);
-   Check(Math.Abs(mid-(t.Across(0)+t.Across(a))*.5)>1,"Curvature is visible before straight approach");
+   var (sx,sy)=t.Screen(0);var (ex,ey)=t.Screen(1);
+   for(int i=0;i<=100;i++)
+   {
+    var (px,py)=t.Screen(i/100.0);double k=i/100.0;
+    Check(Math.Abs(px-(sx+k*(ex-sx)))<1e-8&&Math.Abs(py-(sy+k*(ey-sy)))<1e-8,"A straight or diagonal path is one straight line before and after hiding");
+   }
+   Check((t.Path==Shape.Diagonal)==(Math.Abs(ex-sx)>1&&Math.Abs(ey-sy)>1),"Diagonal moves on both axes, straight on one");
   }
   if(t.Path==Shape.Sinusoidal)
   {
@@ -60,7 +55,7 @@ for(int seed=0;seed<1000;seed++)
     Check(Math.Abs(Residual(f)-Residual(f-period))<1e-8,"Exact periodic continuation in hidden portion");
    }
   }
-  if(t.Drift!=0&&t.Path!=Shape.Sinusoidal)
+  if(t.Path==Shape.Diagonal)
   {
    for(int i=1;i<=100;i++)
     Check(Math.Sign(t.Across(i/100.0)-t.Across((i-1)/100.0))==Math.Sign(t.Drift),"Diagonal never reverses cross-axis direction");
@@ -83,7 +78,7 @@ for(int seed=0;seed<1000;seed++)
  }
  var practice=Plan.Create(seed,true);
  Check(practice.Count==6&&practice.Take(2).All(x=>x.TimingOnly)&&practice.Skip(2).All(x=>!x.TimingOnly),"Practice sequence");
- Check(plan.All(x=>!x.TimingOnly),"Both responses required for each scored trial");
+ Check(Math.Abs(Limits.TimingGraceSeconds-60)<1e-9&&Math.Abs(Limits.PositionSeconds-60)<1e-9&&Limits.PhaseTrials*2==Limits.ScoredTrials,"Limits");
 }
 Check(Plan.MedianAbsolute(new double?[]{-3,1,2,null})==2,"Median absolute signed errors");
 Check(Plan.MedianAbsolute(new double?[]{-1,3})==2,"Even median");
@@ -96,4 +91,14 @@ Check(Math.Abs(MarkerMotion.Hold(2,1,450,.26,.016)-2.75)<1e-9,"Partial repeat fr
 Check(Math.Abs(MarkerMotion.Hold(2,1,450,.5,.016)-3.2)<1e-9,"Smooth repeat");
 Check(MarkerMotion.Hold(2,1,450,3,3)==5.75,"Stalled frame is capped");
 Check(MarkerMotion.Hold(-259,-1,260,.5,.05)==-260,"Hold clamp");
-Console.WriteLine("PASS — 1000 schedules, eight headings, balance, slower trajectories, visible curvature, predictable hidden motion, bounds, practice flow, scoring and medians.");
+{
+    // Saved progress: results survive a JSON round trip and the schedule is rebuilt identically from the seed.
+    var plan=Plan.Create(2468,false);
+    var rows=plan.Take(30).Select(t=>Plan.Score(t,t.CrossingSeconds+.1,t.TimingOnly?null:t.TruePosition+3)).ToList();
+    var back=System.Text.Json.JsonSerializer.Deserialize<List<Result>>(System.Text.Json.JsonSerializer.Serialize(rows))!;
+    Check(back.Count==30&&back.Zip(rows).All(x=>x.First.Trial==x.Second.Trial&&x.First.Status==x.Second.Status&&x.First.TimeErrorS==x.Second.TimeErrorS&&x.First.PositionError==x.Second.PositionError),"Saved ZBA results round trip");
+    Check(rows.Select((r,i)=>r.Trial==plan[i].Number).All(x=>x),"Result numbers follow the schedule");
+    var again=Plan.Create(2468,false);
+    Check(again.Count==plan.Count&&again.Zip(plan).All(x=>x.First.Number==x.Second.Number&&x.First.Path==x.Second.Path&&x.First.Heading==x.Second.Heading&&x.First.CrossingSeconds==x.Second.CrossingSeconds),"ZBA schedule is rebuilt from the seed");
+}
+Console.WriteLine("PASS — 1000 schedules, eight headings, balance, slower trajectories, straight, diagonal and sine paths that continue unchanged after hiding, bounds, practice flow, scoring and medians.");

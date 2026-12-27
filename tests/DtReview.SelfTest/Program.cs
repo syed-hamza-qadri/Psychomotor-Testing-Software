@@ -79,4 +79,18 @@ var firstRows=new List<Exposure>{exposures[0]};
 var firstPresses=new List<Press>{new("RED",250)};
 int firstIndex=1;
 Check(Interruption.Rewind(firstRows,firstPresses,ref firstIndex,null)==0&&firstIndex==0&&firstRows.Count==0&&firstPresses.Count==0,"First trial restarts at zero");
+{
+    // Saved progress: exposures are stored as numbers and times, presses as records, and the schedule is rebuilt from the seed.
+    var plan=Plan.Test(1357);
+    var savedExposures=plan.Take(62).Select((t,i)=>new Exposure(t,i*1400.0)).ToList();
+    var savedPresses=new List<Press>{new("RED",300),new("AUDIOLOW",1800.5)};
+    var numbers=savedExposures.Select(x=>x.Trial.Number).ToArray();var onsets=savedExposures.Select(x=>x.OnsetMs).ToArray();
+    var pressBack=System.Text.Json.JsonSerializer.Deserialize<Press[]>(System.Text.Json.JsonSerializer.Serialize(savedPresses.ToArray()))!;
+    Check(pressBack.Length==2&&pressBack[1]==savedPresses[1],"Saved presses round trip");
+    var again=Plan.Test(1357);
+    Check(again.Length==plan.Length&&again.Zip(plan).All(x=>x.First==x.Second),"DT schedule is rebuilt from the seed");
+    var restored=numbers.Select((n,i)=>new Exposure(again[n-1],onsets[i])).ToList();var restoredPresses=pressBack.ToList();int restoredIndex=restored.Count;
+    double due=Interruption.Rewind(restored,restoredPresses,ref restoredIndex,null)!.Value;
+    Check(restored.Count==61&&restoredIndex==61&&due==61*1400.0&&again[restoredIndex].Number==62,"Resume repeats the last saved stimulus");
+}
 Console.WriteLine("PASS — 1000 schedules, phase timing, practice separation, boundaries, delayed/incorrect/missed, perfect and zero-score runs.");

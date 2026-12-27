@@ -290,7 +290,7 @@ internal static class ReportPdfBuilder
         }
         y+=18;
 
-        var combined=report.Sections.FirstOrDefault(s=>s.Title.StartsWith("Combined score",StringComparison.Ordinal));
+        var combined=report.Sections.FirstOrDefault(s=>s.Title.StartsWith("Overall assessment",StringComparison.Ordinal));
         var modules=report.Sections.Where(s=>s!=combined).ToArray();
 
         // Results summary table: module, result, status.

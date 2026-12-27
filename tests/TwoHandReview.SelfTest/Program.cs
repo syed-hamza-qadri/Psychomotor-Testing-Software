@@ -16,8 +16,8 @@ for(int i=0;i<20;i++)trial.Advance(.01,-1,0,0,2048);
 Check(trial.Excursions==2,"second excursion");
 var timeout=new TrackingRun();
 string? status=null;
-for(int i=0;i<910 && status==null;i++)status=timeout.Advance(.1,0,0,2048,2048);
-Check(status=="TimedOut"&&Math.Abs(timeout.Elapsed-90)<.00001,"90 second limit");
+for(int i=0;i<(int)(Track.Limit*10)+20 && status==null;i++)status=timeout.Advance(.1,0,0,2048,2048);
+Check(status=="TimedOut"&&Math.Abs(timeout.Elapsed-Track.Limit)<.00001,"time limit equals the cap constant");
 var perfect=new TrackingRun();
 string? completed=null;
 for(int i=1;i<Track.Points.Length && completed==null;i++)
@@ -36,3 +36,12 @@ Check(improvement==new Improvement(25,5,2),"25% faster, 5 percentage-point error
 Check(ProgressMath.Compare(baseRun,later with {Status="TimedOut"}).TimeImprovementPct is null,"timeout exclusion");
 Check(ProgressMath.Compare(baseRun,later with {CoveragePct=40}).TimeImprovementPct is null,"shortcut exclusion");
 Check(ProgressMath.Compare(baseRun with {ErrorDurationPct=0},later).ErrorImprovementPoints==-5,"zero baseline error handled");
+
+{
+    // Saved progress: recorded runs, including their samples, survive a JSON round trip.
+    var run=new TrackingRun();
+    for(int i=0;i<40;i++)run.Advance(.05,1,0,3000,2048);
+    var saved=new List<RunResult>{run.Result(1,1,false,"Completed",2048,2048,"")};
+    var back=System.Text.Json.JsonSerializer.Deserialize<List<RunResult>>(System.Text.Json.JsonSerializer.Serialize(saved))!;
+    Check(back.Count==1&&back[0].Run==1&&back[0].Status=="Completed"&&!back[0].Practice&&back[0].Samples.Count==saved[0].Samples.Count&&back[0].TotalSeconds==saved[0].TotalSeconds,"Saved Two-Hand runs round trip");
+}

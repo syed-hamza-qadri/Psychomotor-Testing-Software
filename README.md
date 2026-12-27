@@ -8,7 +8,7 @@ Windows desktop application (WPF, .NET 10) for the five psychomotor modules: DT,
 | --- | --- |
 | `src\PsychomotorTesting.Desktop` | WPF application: sign in, workspace, five modules, console link, reports |
 | `src\PsychomotorTesting.Infrastructure` | Encrypted database, accounts, candidates, assessment records, backup and recovery, native SQLCipher files |
-| `src\PsychomotorTesting.Core` | Scoring maths (d prime, combined score, grade bands). No screen code |
+| `src\PsychomotorTesting.Core` | Scoring maths (percentile and score, d prime, module scores, overall index, grade bands) and joystick direction text. No screen code |
 | `src\PsychomotorTesting.Application` | Reserved layer, no code yet |
 | `tests` | Nine self test programs for module rules, scoring and the console protocol |
 | `firmware\black_pill_code` | Black Pill console firmware sketch (Arduino IDE with STM32duino) |
@@ -37,8 +37,8 @@ First start: choose Create first administrator. There is no default password. Us
 * `docs\ARCHITECTURE.md` layout and data flow
 * `docs\FIRMWARE.md` board, pins and serial lines
 * `docs\TESTING.md` what the self tests cover
-* `docs\SCORING.md` extra measures, combined score and how to install reference data
-* `docs\OPERATIONS.md` data folder, backup, restore
+* `docs\SCORING.md` module measures, scores, grades, reference data and the values that depend on client confirmation
+* `docs\OPERATIONS.md` data folder, backup, restore, interrupted sessions
 * `docs\PROJECT_DECISIONS.md`, `docs\history` decisions and version notes
 
 ## Self tests
@@ -50,6 +50,9 @@ dotnet run --project .\tests\TwoHandReview.SelfTest
 dotnet run --project .\tests\ZbaReview.SelfTest
 dotnet run --project .\tests\CogReview.SelfTest
 dotnet run --project .\tests\ConsoleProtocol.SelfTest
+dotnet run --project .\tests\ScoringSelfTest
+dotnet run --project .\tests\ReportScoringSelfTest
+dotnet run --project .\tests\ReportPdfSelfTest
 ```
 
 ## Debug options
@@ -69,4 +72,4 @@ Database and key are stored under `%LOCALAPPDATA%\EnduraLogics\ARSL-Psychomotor\
 
 ## Version
 
-Build version is 1.0.0 (`Directory.Build.props`), the first version delivered to the client. The same number is also typed separately in the About page, the report record and the splash screen; these are not linked to the build version yet.
+Build version is 1.1.0 (`Directory.Build.props`). Version 1.0.0 was the first version delivered to the client. The same number is also typed separately in the About page, the report record and the splash screen; these are not linked to the build version yet.

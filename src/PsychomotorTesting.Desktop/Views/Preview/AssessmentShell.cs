@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
+using PsychomotorTesting.Desktop.Hardware;
 using static PsychomotorTesting.Desktop.Views.Preview.PreviewUi;
 namespace PsychomotorTesting.Desktop.Views.Preview;
 
@@ -10,6 +13,7 @@ internal sealed class AssessmentShell:Window
 {
     private readonly Grid _root=new();
     private bool _allowClose;
+    private TaskCompletionSource<bool>? _pending;
     internal string Reason{get;private set;}="Operator closed the session prompt.";
     internal AssessmentShell(Window owner)
     {
@@ -18,6 +22,7 @@ internal sealed class AssessmentShell:Window
         Resources.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("pack://application:,,,/Resources/WorkspaceTheme.xaml",UriKind.Absolute)});
         Content=_root;
         Closing+=(_,e)=>{if(!_allowClose)e.Cancel=true;};
+        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter&&!e.IsRepeat&&_pending is { } p){e.Handled=true;p.TrySetResult(true);}};
     }
     private void Place(UIElement body)
     {
@@ -34,14 +39,31 @@ internal sealed class AssessmentShell:Window
         row.Children.Add(spinner);row.Children.Add(label);
         Place(row);
     }
-    internal Task<bool> AskAsync(string title,string message,string primary)
+    internal Task<bool> AskAsync(string title,string message,string primary,bool console=false)
     {
         var done=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var body=Stack(Text(title,22,true),Gap(8),Note(message),Gap(18),Row(Button("End session",()=>{
-            var confirmation=new AssessmentReviewDialog(this,"End assessment?","Completed results will be retained. This assessment will be marked incomplete.",reasonRequired:true);
+        _pending=done;
+        var body=Stack(Text(title,22,true),Gap(8),Note(message),Gap(8),Note(console?"Press the green button to continue.":"Press Enter to continue."),Gap(18),Row(Button("End session",()=>{
+            var confirmation=new AssessmentReviewDialog(this,"End assessment?","Completed results are retained. A full assessment ended for a break, illness or technical issue can be resumed within 24 hours. Any other reason marks it incomplete.",reasonRequired:true);
             if(confirmation.ShowDialog()==true){Reason=confirmation.Reason;done.TrySetResult(false);}
         }),Button(primary,()=>done.TrySetResult(true),true)));
         Place(body);Activate();
+        if(console)
+        {
+            // The green button counts as a press only after it has been released once on this screen and pressed again,
+            // and the press is accepted when it is released.
+            var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(30)};
+            bool released=false,pressed=false;
+            timer.Tick+=(_,_)=>
+            {
+                bool green;
+                try{green=ConsoleLink.Get().Held.Contains("GREEN");}catch(InvalidOperationException){return;}
+                if(!green){released=true;if(pressed){timer.Stop();done.TrySetResult(true);}}
+                else if(released)pressed=true;
+            };
+            timer.Start();
+            done.Task.ContinueWith(_=>timer.Stop(),TaskScheduler.FromCurrentSynchronizationContext());
+        }
         return done.Task;
     }
     internal void Finish(){_allowClose=true;Close();}

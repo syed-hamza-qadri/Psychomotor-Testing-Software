@@ -19,10 +19,33 @@ public partial class MainWindow : Window
 {
     private bool integrated,integratedFinished,confirming;
     private int practiceRuns=1;
-    internal void BeginIntegrated(bool fullSession,int requestedPracticeRuns,bool console)
-    {integrated=true;hardware=console;assessment=fullSession;practiceRuns=Math.Clamp(requestedPracticeRuns,1,10);}
+    private ModuleCheckpoint? checkpoint;
+    private bool resumed;
+    private int resumedAt;
+    internal void BeginIntegrated(bool fullSession,int requestedPracticeRuns,bool console,ModuleCheckpoint? progress=null)
+    {integrated=true;hardware=console;assessment=fullSession;practiceRuns=Math.Clamp(requestedPracticeRuns,1,10);checkpoint=progress;}
+    private sealed record Saved(List<RunResult> Runs);
+    private void SaveProgress()
+    {
+        if(checkpoint is null||!assessment||practice)return;
+        checkpoint.Save(JsonSerializer.Serialize(new Saved(FinalRuns())));
+    }
+    // Continues from the last recorded run. The run that was in progress is repeated and is not recorded.
+    private bool ResumeSetup(string json)
+    {
+        List<RunResult> saved;
+        try{saved=JsonSerializer.Deserialize<Saved>(json)?.Runs??[];}catch(Exception){return false;}
+        if(saved.Count is <1 or >=10)return false;
+        for(int i=0;i<saved.Count;i++)if(saved[i].Run!=i+1||saved[i].Practice||saved[i].Status is not ("Completed" or "TimedOut"))return false;
+        sessionId="Integrated";sessionStart=DateTimeOffset.Now;records.Clear();records.AddRange(saved);
+        practice=false;run=saved.Count+1;attempt=1;resumed=true;resumedAt=saved.Count;Ready();
+        return true;
+    }
     private void StartIntegrated()
-    {sessionId="Integrated";sessionStart=DateTimeOffset.Now;records.Clear();practice=true;run=1;attempt=1;Ready();}
+    {
+        if(assessment&&checkpoint?.Resume is string saved&&ResumeSetup(saved))return;
+        sessionId="Integrated";sessionStart=DateTimeOffset.Now;records.Clear();practice=true;run=1;attempt=1;Ready();
+    }
     internal ReviewModuleResult CaptureIntegrated()
     {
         var final=FinalRuns();
@@ -32,11 +55,12 @@ public partial class MainWindow : Window
         bool done=integratedFinished&&(assessment?final.Count==10:records.Count(x=>x.Practice&&(x.Status is "Completed" or "TimedOut"))>=practiceRuns);
         var comparisons=final.Select((r,i)=>new {r.Run,VsRun1=ProgressMath.Compare(first,r),VsPrevious=ProgressMath.Compare(i>0?final[i-1]:null,r)}).ToArray();
         return ReviewModuleResult.Create("2HAND",done,assessment?$"{final.Count}/10 runs; time improvement {Format(improvement.TimeImprovementPct,"%")}":$"Practice attempts recorded: {records.Count}",new{
-            version="twohand-review-v2",assessment,completed=done,Runs=records,Comparisons=comparisons,Improvement=improvement,AllTenRunsComparable=assessment&&final.Count==10&&final.All(r=>r.Comparable)
+            version="twohand-review-v3",resumed,resumedAfterRun=resumed?resumedAt:0,assessment,completed=done,capSeconds=Track.Limit,Runs=records,Comparisons=comparisons,Improvement=improvement,AllTenRunsComparable=assessment&&final.Count==10&&final.All(r=>r.Comparable)
         });
     }
     private static Brush B(string hex)=>(Brush)new BrushConverter().ConvertFromString(hex)!;
     private static readonly Brush White=B("#F5F2F1"),Ink=B("#1F1416"),Muted=B("#6F5F62"),Blue=B("#9CC8EB"),Red=B("#DC2626"),Green=B("#249F57");
+    private Action? greenAction;
     private enum Phase { Setup, Ready, Calibrating, Running, Between, Paused, Finished }
     private Phase phase=Phase.Setup;
     private readonly SerialInput serial=new();
@@ -73,7 +97,7 @@ public partial class MainWindow : Window
     }
     private void Clear()
     {
-        Surface.Children.Clear();Surface.Background=White;dot=null;
+        Surface.Children.Clear();greenAction=null;Surface.Background=White;dot=null;
         Rect(0,0,960,60,B("#3A0C15"));
         TextAt(480,30,960,"TWO-HAND COORDINATION",18,White,true);
         Rect(0,586,960,34,B("#F0E8E6"));
@@ -138,9 +162,10 @@ public partial class MainWindow : Window
     {
         phase=Phase.Ready;Clear();held.Clear();
         TextAt(480,150,850,"Two-Hand Coordination",26,Ink,true);
-        TextAt(480,278,830,"Move the dot from A to B, staying inside the blue track.\nUse both hands together: one control moves horizontally, the other vertically.\n\n"+(hardware?"Release the joysticks before starting.":"Keyboard: A / D for horizontal, ↑ / ↓ for vertical.")+"\n90-second time limit per run.",17,Ink);
+        TextAt(480,278,830,"Move the dot from A to B, staying inside the blue track.\nUse both hands together: one control moves horizontally, the other vertically.\n\n"+(hardware?"Release the joysticks before starting.":"Keyboard: A / D for horizontal, ↑ / ↓ for vertical.")+"\n"+(int)Track.Limit+"-second time limit per run.",17,Ink);
         TextAt(480,420,800,ModeLine(),16,Muted,true);
         if(hardware)TextAt(480,448,600,"Press the green button to enter.",14,Muted);
+        greenAction=BeginCalibration;
         Btn(320,466,320,"Start  (Space / Green)",BeginCalibration,true);
         Btn(400,525,160,"End session",()=>{if(!integrated||ModuleFlow.ConfirmEnd(this))Finish("Aborted");});
         if(integrated&&assessment&&practice)ModuleFlow.AddSkip(Surface,SkipPractice);
@@ -198,7 +223,7 @@ public partial class MainWindow : Window
                 if(phase==Phase.Calibrating && joy.Tick>=calibrationStart)
                 {sumX+=joy.X;sumY+=joy.Y;calibrationCount++;minX=Math.Min(minX,joy.X);maxX=Math.Max(maxX,joy.X);minY=Math.Min(minY,joy.Y);maxY=Math.Max(maxY,joy.Y);}
             }
-            if(serial.TakeGreen() && phase==Phase.Ready)BeginCalibration();
+            if(serial.TakeGreen() && phase is Phase.Ready or Phase.Between or Phase.Paused)greenAction?.Invoke();
         }
         if((phase is Phase.Calibrating or Phase.Running) && hardware&&!serial.Fresh){Pause("Joystick stream interrupted. Reconnect to resume.");return;}
         if(phase==Phase.Calibrating)
@@ -220,7 +245,7 @@ public partial class MainWindow : Window
         DrawCursor(tracker.Cursor);
         if(status!=null)
         {
-            Record(status,"");tracker=null;
+            Record(status,"");tracker=null;SaveProgress();
             if(!practice&&run==10)Finish("Finished");else Between();
         }
     }
@@ -239,14 +264,18 @@ public partial class MainWindow : Window
         {
             TextAt(480,305,850,"Operator: confirm the candidate understands the task or repeat the practice.",16,Ink);
             Btn(210,390,250,"Repeat practice",()=>{attempt++;BeginCalibration();});
-            Btn(500,390,250,assessment?"Start assessment":integrated&&records.Count(r=>r.Practice&&(r.Status is "Completed" or "TimedOut"))<practiceRuns?"Next practice run":"View practice result",()=>{
+            Action go=()=>{
                 if(assessment){if(hardware&&!serial.Fresh){UpdateFooter();return;}practice=false;run=1;attempt=1;Ready();}else if(integrated&&records.Count(r=>r.Practice&&(r.Status is "Completed" or "TimedOut"))<practiceRuns){attempt++;BeginCalibration();}else Finish("Finished");
-            },true);
+            };
+            greenAction=go;
+            Btn(500,390,250,assessment?"Start assessment":integrated&&records.Count(r=>r.Practice&&(r.Status is "Completed" or "TimedOut"))<practiceRuns?"Next practice run":"View practice result",go,true);
         }
         else
         {
             TextAt(480,315,850,"Release both controls and prepare for the next run.",16,Ink);
-            Btn(330,390,300,$"Start run {run+1}",()=>{if(hardware&&!serial.Fresh){UpdateFooter();return;}run++;attempt=1;BeginCalibration();},true);
+            Action go=()=>{if(hardware&&!serial.Fresh){UpdateFooter();return;}run++;attempt=1;BeginCalibration();};
+            greenAction=go;
+            Btn(330,390,300,$"Start run {run+1}",go,true);
         }
         if(saveError.Length>0)TextAt(480,455,900,saveError,13,Red);
         Btn(415,485,130,"End session",integrated?RequestExit:()=>Finish("Aborted"));
@@ -261,6 +290,7 @@ public partial class MainWindow : Window
         TextAt(480,275,825,reason+"\nThe interrupted run is excluded from improvement calculations.",17,Ink);
         TextAt(480,350,850,"Restart from A when you are ready.",15,Muted);
         void Resume(){if(phase==Phase.Paused)BeginCalibration();}
+        greenAction=Resume;
         ModuleFlow.SetConnectionResume(this,Resume);
         Btn(190,420,280,"Resume — restart run",Resume,true);
         Btn(490,420,280,"End session",integrated?RequestExit:()=>Finish("Aborted"));
@@ -272,7 +302,7 @@ public partial class MainWindow : Window
         if(e.Key==Key.Escape)
         {e.Handled=true;if(integrated)RequestExit();else if(phase is Phase.Running or Phase.Calibrating)Pause("Operator paused the run.");else if(phase==Phase.Finished||phase==Phase.Setup)Close();else Finish("Aborted");return;}
         if(e.Key==Key.P && (Keyboard.Modifiers&ModifierKeys.Control)!=0){e.Handled=true;Pause("Operator paused the run.");return;}
-        if(e.Key==Key.Space && phase==Phase.Ready){e.Handled=true;BeginCalibration();return;}
+        if(e.Key is Key.Space or Key.Enter && phase is Phase.Ready or Phase.Between or Phase.Paused){e.Handled=true;greenAction?.Invoke();return;}
         if((e.Key is Key.A or Key.D or Key.Up or Key.Down) && (phase is Phase.Running or Phase.Calibrating))
         {held.Add(e.Key);e.Handled=true;}
     }

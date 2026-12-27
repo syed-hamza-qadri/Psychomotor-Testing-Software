@@ -102,7 +102,7 @@
         <!-- MANUFACTURER CREDIT -->
 
         <TextBlock Grid.Row="1"
-                   Text="Version 1.0.0 · Powered by Endura Logics"
+                   Text="Version 1.1.0 · Powered by Endura Logics"
                    FontSize="12"
                    Foreground="#E6C3C9"
                    HorizontalAlignment="Center"

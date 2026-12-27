@@ -1,28 +1,42 @@
 namespace PsychomotorTesting.Core.Scoring;
 
-public enum ScoreMetric { DtAccuracy, SignalDPrime, TwoHandDuration, TwoHandError, ZbaMdt, ZbaMdd, CogAccuracy }
+public enum ScoreMetric { DtNormal, DtStress, DtRecovery, SignalDPrime, TwoHandDuration, TwoHandError, ZbaMdt, ZbaMdd, CogAccuracy }
 
-// Reference results used to turn a raw measure into a 0 to 100 score (empirical reference midrank):
-// the percentage of reference results that are worse than the candidate, plus half of the ties.
-// No validated reference data is installed with the software, so without a data file there is no combined score.
+// Identity of an approved reference set. Grades are given only for an approved profile that matches
+// the scoring version, the input mode and the test form of the assessment.
+public sealed record ReferenceProfile(string Version, string NormGroup, string Occupation, string InputMode, string TestForm,
+    string ScoringVersion, bool Approved, string ApprovedBy);
+
+// Reference results used to turn a raw measure into a score:
+// P = 100 x (reference results worse than the candidate + half of the equal ones) / N, then the anchor table.
 public sealed class ReferenceData
 {
-    // Smallest number of reference results per measure. This is a safety limit chosen by us, not by the client document.
     public const int MinimumResults = 30;
     private const double TieTolerance = 1e-9;
     private readonly Dictionary<ScoreMetric, double[]> _results;
 
-    public string Version { get; }
+    public ReferenceProfile Profile { get; }
 
-    private ReferenceData(string version, Dictionary<ScoreMetric, double[]> results)
+    private ReferenceData(ReferenceProfile profile, Dictionary<ScoreMetric, double[]> results)
     {
-        Version = version;
+        Profile = profile;
         _results = results;
     }
 
-    public static ReferenceData? Create(string version, IReadOnlyDictionary<ScoreMetric, IReadOnlyList<double>> results, out string problem)
+    public static ReferenceData? Create(ReferenceProfile profile, IReadOnlyDictionary<ScoreMetric, IReadOnlyList<double>> results,
+        string inputMode, string testForm, out string problem)
     {
         problem = "";
+        if (!profile.Approved) { problem = "The reference profile is not approved."; return null; }
+        if (string.IsNullOrWhiteSpace(profile.ApprovedBy) || string.IsNullOrWhiteSpace(profile.Version) ||
+            string.IsNullOrWhiteSpace(profile.NormGroup) || string.IsNullOrWhiteSpace(profile.Occupation))
+        { problem = "The reference profile must name its version, norm group, occupation and approver."; return null; }
+        if (!string.Equals(profile.ScoringVersion, ScoringSpec.Version, StringComparison.OrdinalIgnoreCase))
+        { problem = $"The reference profile is for scoring version {profile.ScoringVersion}, not {ScoringSpec.Version}."; return null; }
+        if (!string.Equals(profile.InputMode, inputMode, StringComparison.OrdinalIgnoreCase))
+        { problem = $"The reference profile is for input mode {profile.InputMode}, not {inputMode}."; return null; }
+        if (!string.Equals(profile.TestForm, testForm, StringComparison.OrdinalIgnoreCase))
+        { problem = $"The reference profile is for test form {profile.TestForm}, not {testForm}."; return null; }
         var copy = new Dictionary<ScoreMetric, double[]>();
         foreach (var metric in Enum.GetValues<ScoreMetric>())
         {
@@ -32,10 +46,10 @@ public sealed class ReferenceData
                 if (!double.IsFinite(value)) { problem = $"{metric} has a value that is not a number."; return null; }
             copy[metric] = list.ToArray();
         }
-        return new ReferenceData(string.IsNullOrWhiteSpace(version) ? "unnamed" : version.Trim(), copy);
+        return new ReferenceData(profile, copy);
     }
 
-    public double Midrank(ScoreMetric metric, double value, bool lowerIsBetter)
+    public double Percentile(ScoreMetric metric, double value, bool lowerIsBetter)
     {
         var results = _results[metric];
         double worse = 0, ties = 0;
@@ -46,24 +60,7 @@ public sealed class ReferenceData
         }
         return 100.0 * (worse + 0.5 * ties) / results.Length;
     }
-}
 
-public sealed record ModuleMeasures(double? DtAccuracy, double? SignalDPrime, double? TwoHandDuration, double? TwoHandError,
-    double? ZbaMdt, double? ZbaMdd, double? CogAccuracy);
-
-public static class NormalisedScoring
-{
-    // Module scores in the order Determination, Signal Detection, Two Hand, Time and Movement, Cognitrone.
-    // Two Hand and Time and Movement use the average of their two measures (equal weight inside the module).
-    // Lower is better for duration, error and the Time and Movement deviations.
-    public static double?[] ModuleScores(ReferenceData reference, ModuleMeasures m) =>
-    [
-        m.DtAccuracy is double dt ? reference.Midrank(ScoreMetric.DtAccuracy, dt, false) : null,
-        m.SignalDPrime is double dp ? reference.Midrank(ScoreMetric.SignalDPrime, dp, false) : null,
-        m.TwoHandDuration is double d && m.TwoHandError is double e
-            ? (reference.Midrank(ScoreMetric.TwoHandDuration, d, true) + reference.Midrank(ScoreMetric.TwoHandError, e, true)) / 2 : null,
-        m.ZbaMdt is double t && m.ZbaMdd is double p
-            ? (reference.Midrank(ScoreMetric.ZbaMdt, t, true) + reference.Midrank(ScoreMetric.ZbaMdd, p, true)) / 2 : null,
-        m.CogAccuracy is double c ? reference.Midrank(ScoreMetric.CogAccuracy, c, false) : null,
-    ];
+    public double Score(ScoreMetric metric, double value, bool lowerIsBetter) =>
+        Normalisation.ToScore(Percentile(metric, value, lowerIsBetter));
 }

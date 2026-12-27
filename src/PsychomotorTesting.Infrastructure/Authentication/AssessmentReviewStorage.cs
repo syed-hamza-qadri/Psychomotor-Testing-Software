@@ -110,6 +110,8 @@ public sealed partial class StagingAuthentication
             using(var cmd=ReviewCommand(connection,tx,"INSERT INTO AssessmentReviewModulesV1(SessionId,Ordinal,Code,Completed,Summary,Payload,SavedUtc) SELECT $id,$ordinal,$code,$complete,$summary,$payload,$now WHERE EXISTS (SELECT 1 FROM AssessmentReviewSessionsV1 WHERE Id=$id AND Status='In progress');",
                 ("$id",lease.Id),("$ordinal",n+1),("$code",code),("$complete",completed?1:0),("$summary",summary),("$payload",payload),("$now",Now)))
                 if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Assessment review is closed.");
+            EnsureRecovery(connection,tx);
+            using(var cp=ReviewCommand(connection,tx,"UPDATE AssessmentReviewRecoveryV1 SET CheckpointCode='',Checkpoint='' WHERE SessionId=$id;",("$id",lease.Id)))cp.ExecuteNonQuery();
             Audit(db,lease.ActorId,"AssessmentModuleRecorded");db.SaveChanges();tx.Commit();
         }
     }
@@ -124,8 +126,10 @@ public sealed partial class StagingAuthentication
             using(var cmd=ReviewCommand(connection,tx,"SELECT count(*) FROM AssessmentReviewModulesV1 WHERE SessionId=$id AND Completed=1;",("$id",lease.Id)))
                 if(completed&&Convert.ToInt32(cmd.ExecuteScalar())!=lease.Modules.Length)throw new InvalidOperationException("All modules must be completed.");
             string state=completed?"Completed":"Incomplete";
+            string history=RecoverySummary(connection,tx,lease.Id);
+            string stored=completed?history:Required(reason,500,"Interruption reason")+(history.Length>0?" | "+history:"");
             using(var cmd=ReviewCommand(connection,tx,"UPDATE AssessmentReviewSessionsV1 SET Status=$status,Reason=$reason,EndedUtc=$now WHERE Id=$id AND Status='In progress';",
-                ("$status",state),("$reason",completed?"":Required(reason,500,"Interruption reason")),("$now",Now),("$id",lease.Id)))
+                ("$status",state),("$reason",stored),("$now",Now),("$id",lease.Id)))
                 if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("Assessment review is closed.");
             Audit(db,lease.ActorId,completed?"AssessmentReviewCompleted":"AssessmentReviewIncomplete");db.SaveChanges();tx.Commit();
             _reviewLeases.Remove(grant.Token);

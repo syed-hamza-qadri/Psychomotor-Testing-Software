@@ -24,7 +24,7 @@ var sections=new[]{
     new("Two Hand Coordination","10 runs completed","Completed | Synthetic example",runLines.ToArray(),durations),
     S("Time and Movement Anticipation","48 trials completed","Completed | Synthetic example","Median absolute time deviation: 0.72 s","Median position deviation: 36 design units"),
     S("Cognitrone","192 / 200 correct | 96% accuracy","Completed | Synthetic example","Correct responses: 192","Accuracy: 96%","Correct matches: 77","Correct rejections: 115","Incorrect rejections: 3","False alarms: 5","Omissions: 0","Working time: 16.2 min","Mean response time: 4.86 s"),
-    S("Combined score (provisional)","77.00 % | Grade B | Average","Fictional example | Fictional normalised scores","Determination (normalised): 80.00 %","Signal Detection (normalised): 75.00 %","Two Hand Coordination (normalised): 85.00 %","Time and Movement Anticipation (normalised): 65.00 %","Cognitrone (normalised): 80.00 %","Equal weight of 20 % for each module. Overall index = average of the five scores.","An averaged index is not percentage correct, an overall percentile or a probability of safety.")};
+    S("Overall assessment","77.00 % | Grade B | Average","Fictional example | Fictional normalised scores","Determination Test: 80.00 % | B+ | Good","Signal Detection: 75.00 % | B | Average","Two Hand Coordination: 85.00 % | A | Very Good","Time and Movement Anticipation: 65.00 % | C+ | Below Average","Cognitrone: 80.00 % | B+ | Good","Areas requiring review: Time and Movement Anticipation.","Equal weight of 20 % for each of the five modules. Overall = average of the five module scores.","A grade C or C+ marks an area for review. It is not a fitness determination.")};
 var sample=new AssessmentReport("Allied Rental Services Limited","Example Candidate","FICTIONAL-001","SAMPLE-0001","2026-12-20","Full assessment","Drivers (example)","Completed","","FICTIONAL SAMPLE - NOT A REAL ASSESSMENT",
     "Results are descriptive and provisional. No approved occupational norms are installed. Console and display timing have not been physically calibrated. Do not use this report for fitness, hiring or safety decisions.",sections,true,"0.20.0");
 
@@ -62,7 +62,7 @@ many.Add(new("Very long block","160 rows","Completed",longLines,durations));
 Verify("stress",sample with{Sections=many.ToArray(),Candidate="A Candidate With An Extremely Long Name That Needs To Wrap Over Several Lines Of The Card "+new string('N',60),Reason="Operator ended the test early. "+new string('r',200)},expectSplit:true);
 Verify("empty",sample with{Sections=[],Reason="",Interpretation=""});
 Verify("one",sample with{Sections=[S("Only","One","Completed")]});
-Verify("special",sample with{Product="1.0.0",Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
+Verify("special",sample with{Product="1.1.0",Candidate="Zoë (Ünal) \\ back\\slash – dash — em ’quote’ “double” … ·",Sections=[S("Test (brackets)","Résumé \\ ( ) naïve","Completed · input","Label (a): value ) with ( parens \\ and é")]});
 Check(!ReportPdfBuilder.CanRender(sample with{Candidate="\u0627\u062D\u0645\u062F"}),"Arabic script is not rendered by the report font, so the Unicode renderer is used");
 Check(ReportPdfBuilder.CanRender(sample with{Candidate="Zoë – ’ “ ” … € Ünal"}),"Latin letters with accents and common punctuation are supported");
 // Load: many reports one after the other (for example an administrator exporting reports all day).

@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
- <ItemGroup><Compile Include="../../src/PsychomotorTesting.Core/Scoring/*.cs" LinkBase="Scoring"/></ItemGroup>
+ <ItemGroup><Compile Include="../../src/PsychomotorTesting.Core/Scoring/*.cs" LinkBase="Scoring"/><Compile Include="../../src/PsychomotorTesting.Core/JoystickState.cs" Link="JoystickState.cs"/></ItemGroup>
 </Project>

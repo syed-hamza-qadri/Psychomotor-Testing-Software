@@ -83,7 +83,42 @@ public partial class WorkspaceWindow
         config.Children.Add(precheckStatus);config.Children.Add(error);config.Children.Add(Gap());config.Children.Add(start);config.Children.Add(recheck);
         RefreshPracticeCheck();
         Add(Columns(Card(config),Card(sequence),1.3,1));
+        if(Live)ShowInterruptedSessions();
         Add(Card(Stack(Heading("Session rules"),Gap(),Note("Practice sessions remain separate. Full assessments follow the fixed module order. Use the verified console or keyboard review mode. No approved fitness decisions."))));
+    }
+    // Full assessments that stopped before the last module. Resume continues the same session; close keeps the results and marks it incomplete.
+    private async void ShowInterruptedSessions()
+    {
+        var auth=_auth;var session=_session;
+        if(auth is null||session is null)return;
+        IReadOnlyList<ReviewRecoveryEntry> entries;
+        try{entries=await Task.Run(()=>auth.ListInterruptedReviews(session));}
+        catch(Exception ex){DiagnosticLog.Fault("interrupted-list",ex);return;}
+        if(entries.Count==0||_page!="Testing")return;
+        var list=Stack(Heading("Interrupted sessions"),Gap(6),
+            Note("A full assessment ended for a valid reason or stopped unexpectedly. Completed modules are kept. Resume restarts from the interrupted unit, within 24 hours and at most twice."),Gap(12));
+        foreach(var e in entries)
+        {
+            var entry=e;
+            var line=Stack(Text($"{entry.Candidate}  ·  {entry.State}  ·  {entry.CompletedModules} of {entry.TotalModules} modules done  ·  {entry.Updated}",14,true),
+                Note("Reason: "+entry.Reason+(entry.Note.Length>0?"  ·  "+entry.Note:"")),Gap(8));
+            var resumeButton=Button("Resume session",()=>
+            {
+                var c=new PreviewCandidate(entry.CandidateId,entry.Candidate,"","","","",true,"","");
+                HardwareCheck(()=>LaunchSession(c,true,PreviewModules.All,entry.Id));
+            },true);
+            resumeButton.IsEnabled=entry.CanResume;
+            var closeButton=Button("Close as incomplete",()=>
+            {
+                if(!ThemedDialog.Confirm(this,"Close this session?","Completed results are kept. The session is marked incomplete and cannot be resumed.","Close session"))return;
+                try{auth.CloseInterruptedReview(session,entry.Id,"Operator closed the session without resuming.");}
+                catch(Exception ex){DiagnosticLog.Fault("interrupted-close",ex);Notice("The session could not be closed.");return;}
+                Navigate("Testing");
+            });
+            line.Children.Add(Row(resumeButton,closeButton));line.Children.Add(Gap(12));
+            list.Children.Add(line);
+        }
+        PageHost.Children.Insert(Math.Max(0,PageHost.Children.Count-1),Card(list));
     }
     private void HardwareCheck(Action? continueAction,string? practiceCandidateId=null)
     {
@@ -169,7 +204,7 @@ public partial class WorkspaceWindow
             }
             bool range=minX<1600&&maxX>2500&&minY<1600&&maxY>2500;
             bool centered=c.X is >1600 and <2500&&c.Y is >1600 and <2500;
-            axis.Text=c.Fresh?$"Left: {c.X}   Right: {c.Y}   ·   "+(range?"Travel checked":"Move both joysticks through their range")+(centered?" · Centred":" · Release both joysticks"):"Waiting for joystick data";
+            axis.Text=c.Fresh?$"Horizontal: {PsychomotorTesting.Core.JoystickState.Horizontal(c.X)}   Vertical: {PsychomotorTesting.Core.JoystickState.Vertical(c.Y)}   ·   "+(range?"Travel checked":"Move both joysticks through their range")+(centered?" · Centred":" · Release both joysticks"):"Waiting for joystick data";
             bool ready=Ready(c);
             proceed.IsEnabled=!connecting&&continueAction!=null&&acknowledgment.IsChecked==true&&(!physical||ready);
             if(physical&&c.Invalid>0)messages.Text="Unexpected serial messages. Verify firmware protocol, then reconnect.";
@@ -197,7 +232,7 @@ public partial class WorkspaceWindow
     }
     private static PreviewSession ToPreviewSession(AssessmentReviewSummary s)=>new(s.Id,s.CandidateId,s.Candidate,s.Mode,s.Date,s.Status,s.Reason,s.Modules);
 
-    private async void LaunchSession(PreviewCandidate candidate,bool full,ModuleDefinition[] modules)
+    private async void LaunchSession(PreviewCandidate candidate,bool full,ModuleDefinition[] modules,string? resumeId=null)
     {
         if(_ending||_loading||_verifying||_modalOpen)return;
         if(_consoleMode)
@@ -213,22 +248,43 @@ public partial class WorkspaceWindow
         AssessmentReviewGrant? grant=null;
         var rows=new List<AssessmentModuleSummary>();
         bool completed=false;string reason="Operator ended the review.";
-        bool persisted=true;
+        bool persisted=true,paused=false,resumeFailed=false;
+        ReviewResume? resume=null;CheckpointWriter? writer=null;int first=0;
         AssessmentShell shell=new(this);
         _modalOpen=true;PageHost.IsEnabled=false;
         try
         {
             shell.Show();shell.ShowStatus("Preparing assessment...");
             Notice("Preparing assessment...");
-            if(Live){grant=await Task.Run(()=>_auth!.BeginAssessmentReview(_session!,candidate.Id,full,modules.Select(m=>m.Code).ToArray()));id=grant.Id;}
-            for(int i=0;i<modules.Length;i++)
+            if(Live&&resumeId is not null)
+            {
+                try{resume=await Task.Run(()=>_auth!.ResumeAssessmentReview(_session!,resumeId));}
+                catch(InvalidOperationException ex){resumeFailed=true;ThemedDialog.Info(shell,"Session cannot be resumed",ex.Message);}
+                catch(UnauthorizedAccessException ex){resumeFailed=true;ThemedDialog.Info(shell,"Session cannot be resumed",ex.Message);}
+                if(resume is not null)
+                {
+                    grant=resume.Grant;id=grant.Id;first=resume.CompletedCodes.Length;
+                    rows.AddRange(await Task.Run(()=>_auth!.GetAssessmentModules(_session!,id)));
+                }
+            }
+            else if(Live){grant=await Task.Run(()=>_auth!.BeginAssessmentReview(_session!,candidate.Id,full,modules.Select(m=>m.Code).ToArray()));id=grant.Id;}
+            if(grant is not null&&full){var g=grant;writer=new CheckpointWriter((code,json)=>_auth!.SaveAssessmentCheckpoint(g,code,json));}
+            for(int i=first;i<modules.Length&&!resumeFailed;i++)
             {
                 var module=modules[i];
                 if(!await shell.AskAsync($"{module.Name}",
                     $"Module {i+1} of {modules.Length}. Operator: ensure the candidate is ready. Instructions follow; practice can be skipped in full assessments. Input: {(_consoleMode?"Physical console":"Keyboard review")}.",
-                    "Continue to instructions")){reason=shell.Reason;break;}
+                    "Continue to instructions",_consoleMode)){reason=shell.Reason;break;}
                 shell.ShowStatus("Module in progress...");
-                ReviewModuleResult result=ReviewRunner.Run(shell,module.Code,full,_runs,_consoleMode,_checkedGeneration,_precheckReused);
+                ModuleCheckpoint? progress=writer is null?null:new(resume is not null&&resume.CheckpointCode==module.Code?resume.CheckpointJson:null,json=>writer!.Post(module.Code,json));
+                ReviewModuleResult result=ReviewRunner.Run(shell,module.Code,full,_runs,_consoleMode,_checkedGeneration,_precheckReused,progress);
+                if(writer is not null)await writer.FlushAsync();
+                if(!result.Completed&&full&&grant is not null)
+                {
+                    // A valid reason keeps the session so it can be resumed; the unfinished module is not stored.
+                    var stop=result.EndReason??"Technical or timing issue: the module did not complete.";
+                    if(EndReasons.CanResume(stop)){reason=stop;break;}
+                }
                 shell.ShowStatus("Saving result...");
                 if(grant is not null)await SaveModuleResult(_auth!,grant,result);
                 rows.Add(new(result.Code,result.Completed,result.Summary,result.Payload));
@@ -249,13 +305,17 @@ public partial class WorkspaceWindow
             completed=rows.Count==modules.Length&&rows.All(r=>r.Completed);
         }
         catch(UnauthorizedAccessException){reason="Review authorization expired or access denied.";persisted=false;}
-        catch(Exception ex){DiagnosticLog.Fault("assessment-workflow",ex);reason="Review interrupted by a storage or module error.";persisted=false;}
+        catch(Exception ex){DiagnosticLog.Fault("assessment-workflow",ex);reason="Technical or timing issue: the review was interrupted by a storage or module error.";persisted=false;}
         finally
         {
             shell.ShowStatus("Finishing assessment...");
             if(grant is not null)
             {
-                try{await Task.Run(()=>_auth!.FinishAssessmentReview(grant,completed,reason));}
+                try
+                {
+                    if(!completed&&full&&EndReasons.CanResume(reason)){await Task.Run(()=>_auth!.PauseAssessmentReview(grant,reason));paused=true;}
+                    else await Task.Run(()=>_auth!.FinishAssessmentReview(grant,completed,reason));
+                }
                 catch(Exception ex){DiagnosticLog.Fault("assessment-finalize",ex);persisted=false;}
             }
             shell.Finish();
@@ -277,17 +337,19 @@ public partial class WorkspaceWindow
                 var saved=await Task.Run(()=>_auth!.SearchAssessmentReviews(_session!,"",null,null,0,6));
                 _sessions.Clear();_sessions.AddRange(saved.Rows.Reverse().Select(ToPreviewSession));_reviewTotal=saved.Total;
             }
-            catch(Exception ex){DiagnosticLog.Fault("review-list-refresh",ex);Notice("Review list refresh failed. Open Results & Reports to retry.");}
+            catch(Exception ex){DiagnosticLog.Fault("review-list-refresh",ex);Notice("Review list refresh failed. Open Results & reports to retry.");}
             finally{_modalOpen=false;PageHost.IsEnabled=true;}
         }
-        Navigate("Results & Reports");
-        if(!persisted)Notice("Review storage or module error. Check saved session status before continuing.");
+        Navigate(paused||resumeFailed?"Testing":"Results & reports");
+        if(resumeFailed)Notice("The session could not be resumed. Check its status under Interrupted sessions.");
+        else if(!persisted)Notice("Review storage or module error. Check saved session status before continuing.");
+        else if(paused){FooterStatus.Text="Session paused; it can be resumed within 24 hours.";Toast("Session paused. Resume it from Session setup within 24 hours.");}
         else if(completed)Notice("Review completed.");
         else{FooterStatus.Text="Review ended; completed modules retained.";Toast("Review ended. Completed modules are retained.");}
     }
     private void Results()
     {
-        PageHeader("Results & Reports","Review stored development metrics. Hardware and keyboard results are development records, not validated assessments.");
+        PageHeader("Results & reports","Review stored development metrics. Hardware and keyboard results are development records, not validated assessments.");
         var filter=Select(new[]{"All sessions","Practice","Full assessment"},0,220);
         var search=Input("",300);
         var table=SessionTable(_sessions);
@@ -360,8 +422,8 @@ public partial class WorkspaceWindow
     }
     private void ShowReport(PreviewSession s,IReadOnlyList<AssessmentModuleSummary> outcomes,string norm,bool demo)
     {
-        ClearPage();Breadcrumb.Text="Workspace  /  Results & Reports  /  "+(demo?"Sample report":s.Id);
-        BackLink(()=>Navigate("Results & Reports"));
+        ClearPage();Breadcrumb.Text="Workspace  /  Results & reports  /  "+(demo?"Sample report":s.Id);
+        BackLink(()=>Navigate("Results & reports"));
         PageHeader(demo?"Sample Assessment Report":"Assessment Report",demo?"Fictional example — not a stored candidate or assessment.":s.Id+"  •  "+s.Date);
         var report=BuildReport(s,outcomes,norm,demo);
         Add(Card(Stack(Heading(report.Organization),Gap(5),Text(s.Candidate,24,true),
@@ -397,7 +459,7 @@ public partial class WorkspaceWindow
             }
             Add(Card(content));
         }
-        Add(Card(Stack(Heading("Interpretation"),Gap(7),Note(report.Interpretation),Gap(12),Button("Back to results",()=>Navigate("Results & Reports")))));
+        Add(Card(Stack(Heading("Interpretation"),Gap(7),Note(report.Interpretation),Gap(12),Button("Back to results",()=>Navigate("Results & reports")))));
     }
     private void Settings()
     {
@@ -548,7 +610,7 @@ public partial class WorkspaceWindow
         Add(tabs,Gap(6));
         if(_aboutSection=="Company")CompanyAbout();else ManufacturerAbout();
         Add(Card(Stack(Heading("Application"),Gap(),Text("Psychomotor Testing",17,true),
-            Note("Software version: 1.0.0 (hardware review)"),Note("Hardware and firmware version: not connected"))));
+            Note("Software version: 1.1.0 (hardware review)"),Note("Hardware and firmware version: not connected"))));
     }
     private string _aboutSection="Company";
 

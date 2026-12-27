@@ -7,7 +7,7 @@ namespace PsychomotorTesting.Desktop.Modules;
 
 internal static class ReviewRunner
 {
-    internal static ReviewModuleResult Run(Window owner,string code,bool full,int practiceRuns,bool console,long checkedGeneration,bool precheckReused=false)
+    internal static ReviewModuleResult Run(Window owner,string code,bool full,int practiceRuns,bool console,long checkedGeneration,bool precheckReused=false,ModuleCheckpoint? checkpoint=null)
     {
         // Modal windows keep the authenticated workspace inaccessible while
         // candidate stimuli are visible. Each is disposed before the next starts.
@@ -23,20 +23,21 @@ internal static class ReviewRunner
             }
         }
         var start=ConsoleLink.Get();
+        var stopwatch=System.Diagnostics.Stopwatch.StartNew();
         try {
         var result=code switch
         {
-            "DT"=>Open(owner,new global::DtReview.MainWindow(),w=>w.BeginIntegrated(full,console),w=>w.CaptureIntegrated(),console),
-            "SIGNAL"=>Open(owner,new global::SignalReview.MainWindow(),w=>w.BeginIntegrated(full,console),w=>w.CaptureIntegrated(),console),
-            "2HAND"=>Open(owner,new global::TwoHandReview.MainWindow(),w=>w.BeginIntegrated(full,practiceRuns,console),w=>w.CaptureIntegrated(),console),
-            "ZBA"=>Open(owner,new global::ZbaReview.MainWindow(),w=>w.BeginIntegrated(full,console),w=>w.CaptureIntegrated(),console),
-            "COG"=>Open(owner,new global::CogReview.MainWindow(),w=>w.BeginIntegrated(full,console),w=>w.CaptureIntegrated(),console),
+            "DT"=>Open(owner,new global::DtReview.MainWindow(),w=>w.BeginIntegrated(full,console,checkpoint),w=>w.CaptureIntegrated(),console),
+            "SIGNAL"=>Open(owner,new global::SignalReview.MainWindow(),w=>w.BeginIntegrated(full,console,checkpoint),w=>w.CaptureIntegrated(),console),
+            "2HAND"=>Open(owner,new global::TwoHandReview.MainWindow(),w=>w.BeginIntegrated(full,practiceRuns,console,checkpoint),w=>w.CaptureIntegrated(),console),
+            "ZBA"=>Open(owner,new global::ZbaReview.MainWindow(),w=>w.BeginIntegrated(full,console,checkpoint),w=>w.CaptureIntegrated(),console),
+            "COG"=>Open(owner,new global::CogReview.MainWindow(),w=>w.BeginIntegrated(full,console,checkpoint),w=>w.CaptureIntegrated(),console),
             _=>throw new ArgumentOutOfRangeException(nameof(code))
         };
         var end=ConsoleLink.Get();
         using var raw=JsonDocument.Parse(result.Payload);
         if(console&&ConsoleLink.CaptureFault)result=result with {Completed=false,Summary="Console interrupted; verification not completed. "+result.Summary};
-        return result with {VerifiedGeneration=console&&result.Completed&&!ConsoleLink.CaptureFault?end.Generation:-1,Payload=JsonSerializer.Serialize(new{release="hardware-review-v20",precheck=console?(precheckReused?"Reused same-candidate practice check":"Fresh physical check"):"Keyboard acknowledgment",input=console?"Console":"Keyboard",port=console?start.Port:null,
+        return result with {VerifiedGeneration=console&&result.Completed&&!ConsoleLink.CaptureFault?end.Generation:-1,Payload=JsonSerializer.Serialize(new{release="hardware-review-v20",scoringVersion=PsychomotorTesting.Core.Scoring.ScoringSpec.Version,resumed=checkpoint?.Resume is not null,elapsedSeconds=Math.Round(stopwatch.Elapsed.TotalSeconds,1),precheck=console?(precheckReused?"Reused same-candidate practice check":"Fresh physical check"):"Keyboard acknowledgment",input=console?"Console":"Keyboard",port=console?start.Port:null,
             transport=console?"Timestamped CDC v1.1 115200; host receipt clock":"Keyboard host clock",connectionGenerationStart=console?start.Generation:0,
             connectionGenerationEnd=console?end.Generation:0,invalidMessages=console?ConsoleLink.CaptureInvalidMessages:0,physicalTimingValidated=false,practiceSkipped=result.PracticeSkipped,endReason=result.EndReason,consoleEvidence=console?ConsoleLink.CaptureEvidence():null,record=raw.RootElement})};
         }finally{ConsoleLink.EndCapture();}

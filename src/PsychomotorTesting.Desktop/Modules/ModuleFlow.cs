@@ -26,7 +26,7 @@ internal static class ModuleFlow
         "This practice attempt will stop. You can start practice again.","Return to instructions");
     internal static bool ConfirmEnd(Window w)
     {
-        var d=new AssessmentReviewDialog(w,"End assessment?","Completed results will be retained. The assessment will be marked incomplete.",reasonRequired:true);
+        var d=new AssessmentReviewDialog(w,"End assessment?","Completed results are retained. A full assessment ended for a break, illness or technical issue can be resumed within 24 hours. Any other reason marks it incomplete.",reasonRequired:true);
         if(d.ShowDialog()!=true)return false;
         States.GetValue(w,_=>new State()).Reason=d.Reason;return true;
     }

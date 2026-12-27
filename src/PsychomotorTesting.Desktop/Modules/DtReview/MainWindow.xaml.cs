@@ -17,7 +17,49 @@ public partial class MainWindow:Window
     private int operatorInterruptions;
     private double? restartDue;
     private readonly List<object> interruptions=new();
-    internal void BeginIntegrated(bool fullSession,bool console){integrated=true;hw.IsChecked=console;Loaded+=(_,_)=>Setup(fullSession);}
+    private ModuleCheckpoint? checkpoint;
+    private bool resumed,resumePending;
+    private int resumedAt;
+    internal void BeginIntegrated(bool fullSession,bool console,ModuleCheckpoint? progress=null)
+    {
+        integrated=true;hw.IsChecked=console;checkpoint=progress;
+        Loaded+=(_,_)=>{if(checkpoint?.Resume is string saved&&fullSession&&ResumeSetup(saved))return;Setup(fullSession);};
+    }
+    private sealed record Saved(int Seed,int[] Numbers,double[] Onsets,Press[] Presses,int LateSteps,double MaxLateness,string[] AudioVerified,
+        int OperatorInterruptions,JsonElement[] Interruptions,JsonElement[] Practice);
+    // Saved every fifth stimulus of the scored test.
+    private void SaveProgress()
+    {
+        if(checkpoint is null||!scored||!full||exposures.Count==0||exposures.Count%5!=0)return;
+        checkpoint.Save(JsonSerializer.Serialize(new Saved(seed,exposures.Select(x=>x.Trial.Number).ToArray(),exposures.Select(x=>x.OnsetMs).ToArray(),presses.ToArray(),
+            lateSteps,maxLateness,audioVerified,operatorInterruptions,
+            JsonSerializer.SerializeToElement(interruptions).EnumerateArray().ToArray(),JsonSerializer.SerializeToElement(practiceRecords).EnumerateArray().ToArray())));
+    }
+    // Continues the scored test from the last saved stimulus. The stimulus that was running is shown again, as after a pause.
+    private bool ResumeSetup(string json)
+    {
+        hardware=hw.IsChecked==true;
+        Saved? saved;Trial[] test;
+        try{saved=JsonSerializer.Deserialize<Saved>(json);test=saved is null?[]:Plan.Test(saved.Seed);}catch(Exception){return false;}
+        if(saved is null||saved.Numbers.Length==0||saved.Numbers.Length>=test.Length||saved.Numbers.Length!=saved.Onsets.Length)return false;
+        for(int i=0;i<saved.Numbers.Length;i++)if(saved.Numbers[i]!=i+1)return false;
+        if(!hardware)serial.Dispose();
+        if(!Tones.Preload()){ThemedDialog.Info(this,"Audio unavailable","The test audio could not be loaded.");Close();return true;}
+        full=true;scored=true;seed=saved.Seed;plan=test;previousFeedback=null;
+        practiceRecords.Clear();interruptions.Clear();
+        foreach(var x in saved.Practice)practiceRecords.Add(x);
+        foreach(var x in saved.Interruptions)interruptions.Add(x);
+        operatorInterruptions=saved.OperatorInterruptions;audioVerified=saved.AudioVerified;
+        exposures.Clear();presses.Clear();
+        for(int i=0;i<saved.Numbers.Length;i++)exposures.Add(new(test[saved.Numbers[i]-1],saved.Onsets[i]));
+        presses.AddRange(saved.Presses);index=exposures.Count;lateSteps=saved.LateSteps;maxLateness=saved.MaxLateness;
+        resumedAt=exposures.Count;
+        restartDue=Interruption.Rewind(exposures,presses,ref index,null);
+        operatorInterruptions++;interruptions.Add(new{reason="Session resumed after the application or computer stopped",stage="Scored",trial=index+1});
+        resumed=true;resumePending=true;
+        Instructions();
+        return true;
+    }
     internal ReviewModuleResult CaptureIntegrated()
     {
         bool done=completed&&stage==Stage.Results&&(full?scored:practiceRecords.Count==4&&audioVerified.Length==2);
@@ -26,13 +68,15 @@ public partial class MainWindow:Window
             snapshot=Scoring.Evaluate(exposures,presses,pending);
         else if(stage==Stage.Running&&exposures.Count>0)
             snapshot=Scoring.Evaluate(exposures.Take(exposures.Count-1).ToArray(),presses,exposures[^1].OnsetMs);
-        var payload=new{version="DT-review-v6",full,scored,seed,completed=done,failure,actualMs=actualEnd,lateSteps,maxLateness,audioVerified,
+        var payload=new{version="DT-review-v6",resumed,resumedAtStimulus=resumed?resumedAt+1:0,full,scored,seed,completed=done,failure,actualMs=actualEnd,lateSteps,maxLateness,audioVerified,
             operatorInterruptions,interruptions,practice=practiceRecords,scoredResults=scored?snapshot:null,scoredPresses=scored?presses.ToArray():null};
         var summary=scored&&snapshot!=null?$"Correct {snapshot.Overall.Correct}/{snapshot.Overall.Total}; on-time accuracy {F(snapshot.Overall.AccuracyPercent)}%":$"Practice drills: {practiceRecords.Count}/4";
         return ReviewModuleResult.Create("DT",done,summary,payload);
     }
     private enum Stage {Menu,Instructions,Familiarization,Running,Paused,Results}
     private Stage stage=Stage.Menu;
+    private bool resumeArmed;
+    private Action? resumeAction;
     private readonly SerialInput serial=new();
     private readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(15)};
     private readonly HashSet<string> held=new();
@@ -131,6 +175,7 @@ public partial class MainWindow:Window
         if(scored)
         {
             p.Children.Add(Text("Test instructions",24,Ink,true));
+            if(resumed)p.Children.Add(Text($"The test continues from stimulus {index+1} of {plan.Length}.",16,Muted));
             p.Children.Add(Text("Respond to each colour, tone or pedal cue as quickly and accurately as possible. The pace will increase and then return to normal. Keep responding until the test ends.",19));
             p.Children.Add(Text("The scored session lasts approximately 9 minutes. No feedback or progress counter is shown during the test.",16,Muted));
         }
@@ -270,8 +315,9 @@ public partial class MainWindow:Window
         if(hardware&&!serial.Fresh){notice.Text="Console not connected.";return;}
         // Green may be held to start from console, but its press is not a response. Release before first stimulus.
         Tones.Stop();plan=scored?Plan.Test(seed):Plan.Practice(practiceIndex,seed+practiceIndex+1);
-        exposures.Clear();presses.Clear();index=0;startTick=0;nextDue=0;actualEnd=0;maxLateness=0;lateSteps=0;failure=null;completed=false;evaluation=null;
-        stage=Stage.Running;instructionTick=Stopwatch.GetTimestamp();restartDue=null;
+        if(resumePending){resumePending=false;startTick=0;nextDue=0;actualEnd=0;failure=null;completed=false;evaluation=null;}
+        else{exposures.Clear();presses.Clear();index=0;startTick=0;nextDue=0;actualEnd=0;maxLateness=0;lateSteps=0;failure=null;completed=false;evaluation=null;restartDue=null;}
+        stage=Stage.Running;instructionTick=Stopwatch.GetTimestamp();
         BuildRunningField();
     }
     private void BuildRunningField()
@@ -313,6 +359,7 @@ public partial class MainWindow:Window
     private void ShowTrial(int i,double t)
     {
         var trial=plan[i];exposures.Add(new(trial,t));index=i+1;nextDue+=trial.IntervalMs;
+        SaveProgress();
         field.Current=trial;field.InvalidateVisual();
         if(!scored)footer.Text="";
         // A tone that cannot play is tried once more. If it still fails the test pauses so it can be resumed; the session is not ended.
@@ -324,7 +371,11 @@ public partial class MainWindow:Window
         if(confirming)return;
         if(stage==Stage.Menu){status.Text=serial.Status+(serial.Fresh?" • stream ready":"");serial.Clear();return;}
         if(hardware&&stage==Stage.Running&&!serial.Fresh){Pause("Console connection interrupted. Reconnect to resume.");return;}
-        if(stage==Stage.Paused){serial.Clear();return;}
+        if(stage==Stage.Paused)
+        {
+            while(serial.Take(out var pe))if(hardware&&pe!=null&&pe.Name=="GREEN"){if(pe.Down)resumeArmed=true;else if(resumeArmed){resumeArmed=false;resumeAction?.Invoke();break;}}
+            return;
+        }
         Drain();DemoTick();
     }
     private void Drain(){while(serial.Take(out var e))if(hardware&&e!=null)Input(e.Name,e.Down,e.Tick);}
@@ -352,6 +403,7 @@ public partial class MainWindow:Window
         if(e.Key==Key.P&&Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){e.Handled=true;if(!e.IsRepeat&&stage==Stage.Running)RequestPause();return;}
         if(stage==Stage.Familiarization&&e.Key==Key.Enter&&!hardware){e.Handled=true;if(!e.IsRepeat)ContinueDemo();return;}
         if(stage==Stage.Instructions&&(e.Key is Key.Enter or Key.Space)&&!hardware){e.Handled=true;if(!e.IsRepeat)Start();return;}
+        if(stage==Stage.Paused&&e.Key==Key.Enter&&!hardware){e.Handled=true;if(!e.IsRepeat)resumeAction?.Invoke();return;}
         if(hardware)return;
         if(ControlName(e.Key) is string c){if(stage is Stage.Running or Stage.Instructions or Stage.Familiarization){e.Handled=true;if(!e.IsRepeat)Input(c,true,Stopwatch.GetTimestamp());}}
     }
@@ -414,7 +466,8 @@ public partial class MainWindow:Window
             serial.Clear();held.Clear();instructionTick=Stopwatch.GetTimestamp();
             stage=Stage.Running;BuildRunningField();
         }
-        ModuleFlow.SetConnectionResume(this,Resume);p.Children.Add(Button("Resume",Resume,true));
+        resumeArmed=false;resumeAction=Resume;ModuleFlow.SetConnectionResume(this,Resume);p.Children.Add(Button("Resume",Resume,true));
+        p.Children.Add(Text(hardware?"Press the green button to resume.":"Press Enter to resume.",14,Muted));
         if(!scored&&integrated)p.Children.Add(Button("Return to instructions",RequestExit));
         p.Children.Add(Button("End session",()=>{
             confirming=true;

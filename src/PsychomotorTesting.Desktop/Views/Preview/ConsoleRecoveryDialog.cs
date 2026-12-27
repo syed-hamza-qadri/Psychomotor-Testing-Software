@@ -40,7 +40,7 @@ internal sealed class ConsoleRecoveryDialog : Window
         resume=Button("Resume from where you left off",Resume,true);resume.IsEnabled=false;
         portMessage=Note("");
         var end=Button("End session",()=>{
-            var confirm=new AssessmentReviewDialog(this,"End assessment?","Completed results will be retained. The current assessment will be marked incomplete.",reasonRequired:true);
+            var confirm=new AssessmentReviewDialog(this,"End assessment?","Completed results are retained. A full assessment ended for a break, illness or technical issue can be resumed within 24 hours. Any other reason marks it incomplete.",reasonRequired:true);
             if(confirm.ShowDialog()==true){Reason=confirm.Reason;DialogResult=false;}
         });
         var ports=Select(Array.Empty<string>(),-1,120);

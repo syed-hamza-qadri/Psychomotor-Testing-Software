@@ -15,16 +15,54 @@ public partial class MainWindow : Window
     private bool integrated,integratedFull,closingReview;
     private int practiceSeed,practiceLateFrames;
     private readonly List<Result> integratedPractice=[];
-    internal void BeginIntegrated(bool fullSession,bool console){integrated=true;hw.IsChecked=console;integratedFull=fullSession;Loaded+=(_,_)=>Setup(true);}
+    private ModuleCheckpoint? checkpoint;
+    private bool resumed;
+    private int resumedAt;
+    internal void BeginIntegrated(bool fullSession,bool console,ModuleCheckpoint? progress=null)
+    {
+        integrated=true;hw.IsChecked=console;integratedFull=fullSession;checkpoint=progress;
+        Loaded+=(_,_)=>{if(checkpoint?.Resume is string saved&&fullSession&&ResumeSetup(saved))return;Setup(true);};
+    }
+    private sealed record Saved(int Seed,int Index,int LateFrames,List<Result> Results);
+    private void SaveProgress()
+    {
+        if(checkpoint is null||practice||plan.Length==0)return;
+        checkpoint.Save(JsonSerializer.Serialize(new Saved(seed,index,lateFrames,results)));
+    }
+    // Continues the scored test from the last saved interval. The interval that was running is shown again and flagged.
+    private bool ResumeSetup(string json)
+    {
+        hardware=hw.IsChecked==true;
+        try
+        {
+            var saved=JsonSerializer.Deserialize<Saved>(json);
+            if(saved is null||saved.Index<0||saved.Index>=Plan.Intervals||saved.Results.Count!=saved.Index)return false;
+            seed=saved.Seed;plan=Plan.Create(seed,false);
+            if(plan.Length!=Plan.Intervals)return false;
+            practice=false;results.Clear();results.AddRange(saved.Results);index=saved.Index;lateFrames=saved.LateFrames;
+        }
+        catch(Exception){return false;}
+        if(!hardware)serial.Dispose();
+        resumed=true;resumedAt=index;frame=0;restarts=1;presses.Clear();held.Clear();serial.Clear();
+        stage=Stage.Instructions;instructionsAt=Stopwatch.GetTimestamp();var p=Center();
+        p.Children.Add(Text("Signal Detection",35,Ink,true));p.Children.Add(Text("Test instructions",25,Ink,true));
+        p.Children.Add(Text("Watch the continuously changing white dots. Whenever four dots form a square, press the green button as quickly as possible. Do not press for any other pattern.",22));
+        p.Children.Add(Text($"The test continues from interval {index+1} of {plan.Length}.",16,Muted));
+        p.Children.Add(Button("Continue test",Start,true));p.Children.Add(Text(hardware?"Press the green button to continue.":"Press G or Enter to continue.",14,Muted));
+        p.Children.Add(Button("End session",()=>{if(ModuleFlow.ConfirmEnd(this))Close();}));
+        return true;
+    }
     internal ReviewModuleResult CaptureIntegrated()
     {
         var m=Scoring.Calculate(results);
         bool done=stage==Stage.Results&&plan.Length>0&&results.Count==plan.Length&&(!integratedFull||!practice);
         return ReviewModuleResult.Create("SIGNAL",done,$"Hits {m.Hits}/{m.Targets}; false alarm intervals {m.FalseAlarmTrials}",new{
-            version="signal-hardware-v10",seed,practiceSeed,practiceLateFrames,practice=practice?results:integratedPractice,
+            version="signal-hardware-v10",resumed,resumedAtInterval=resumed?resumedAt+1:0,seed,practiceSeed,practiceLateFrames,practice=practice?results:integratedPractice,
             scored=practice?null:results,metrics=m,completed=done,lateFrames,stepSeconds=Plan.Step,responseWindowSeconds=Plan.Cycle
         });
     }
+    private bool resumeArmed;
+    private Action? resumeAction;
     private enum Stage { Menu, Instructions, Running, Paused, Results }
     private Stage stage=Stage.Menu;
     private readonly SerialInput serial=new();
@@ -87,7 +125,7 @@ public partial class MainWindow : Window
         hw=new CheckBox{Content="Use physical console",IsChecked=hardware,Foreground=Ink,Margin=new Thickness(0,18,0,8),FontSize=15};p.Children.Add(hw);
         ports=new ComboBox{ItemsSource=SerialInput.Ports(),MinHeight=34};if(ports.Items.Count>0)ports.SelectedIndex=0;p.Children.Add(ports);
         p.Children.Add(Button("Connect selected port",()=>{if(ports.SelectedItem is string port){serial.Connect(port);hw.IsChecked=true;}}));status=Text("",14,Muted);p.Children.Add(status);
-        p.Children.Add(Button("Practice only • 15 intervals",()=>Setup(true),true));p.Children.Add(Button("Full test • 480 intervals",()=>Setup(false),true));p.Children.Add(Button("Close review",Close));
+        p.Children.Add(Button("Practice only • 15 intervals",()=>Setup(true),true));p.Children.Add(Button("Full test • 240 intervals",()=>Setup(false),true));p.Children.Add(Button("Close review",Close));
     }
     private void Setup(bool isPractice)
     {
@@ -104,7 +142,7 @@ public partial class MainWindow : Window
         stage=Stage.Instructions;instructionsAt=Stopwatch.GetTimestamp();var p=Center();
         p.Children.Add(Text("Signal Detection",35,Ink,true));p.Children.Add(Text(practice?"Practice instructions":"Test instructions",25,Ink,true));
         p.Children.Add(Text("Watch the continuously changing white dots. Whenever four dots form a square, press the green button as quickly as possible. Do not press for any other pattern.",22));
-        p.Children.Add(Text(practice?"Squares will be outlined during practice.":"Squares are not highlighted during the test. The test has 40 target intervals across approximately 20 minutes.",16,Muted));
+        p.Children.Add(Text(practice?"Squares will be outlined during practice.":"Squares are not highlighted during the test. The test has 40 target intervals among 240 intervals, about 10 minutes.",16,Muted));
         p.Children.Add(Button(practice?"Start practice":"Start test",Start,true));p.Children.Add(Text(hardware?"Press the green button to enter.":"Press G or Enter to begin.",14,Muted));if(!integrated)p.Children.Add(Button("Back",RequestExit));
         if(integrated)p.Children.Add(Button("End session",()=>{if(ModuleFlow.ConfirmEnd(this))Close();}));
         if(integratedFull&&practice)p.Children.Add(ModuleFlow.SkipButton(SkipPractice));
@@ -137,6 +175,11 @@ public partial class MainWindow : Window
     private double Elapsed(long start,long now)=>Stopwatch.GetElapsedTime(start,now).TotalSeconds;
     private void Render(object? sender,EventArgs args)
     {
+        if(stage==Stage.Paused&&hardware&&!confirming)
+        {
+            while(serial.Take(out var pe))if(pe!=null&&pe.Name=="GREEN"){if(pe.Down)resumeArmed=true;else if(resumeArmed){resumeArmed=false;resumeAction?.Invoke();break;}}
+            return;
+        }
         if(stage!=Stage.Running||confirming)return;
         if(hardware&&!serial.Fresh){Pause("Console connection interrupted. Reconnect to resume.");return;}
         Drain();
@@ -151,6 +194,7 @@ public partial class MainWindow : Window
         {
             results.Add(new(index+1,plan[index].Target,presses.ToArray(),restarts));
             if(++index==plan.Length){ResultsPage();return;}
+            SaveProgress();
             frame=0;presses.Clear();restarts=0;onset=due;
             if(practice)footer.Text="Watch for the highlighted square. Press GREEN when it appears.";
         }
@@ -182,6 +226,7 @@ public partial class MainWindow : Window
         if(e.Key==Key.P&&Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){e.Handled=true;if(stage==Stage.Running)Pause("Operator paused the test.");return;}
         if(hardware)return;
         if(e.Key==Key.Enter&&stage==Stage.Instructions){e.Handled=true;if(!e.IsRepeat)Start();return;}
+        if(e.Key==Key.Enter&&stage==Stage.Paused&&!hardware){e.Handled=true;if(!e.IsRepeat)resumeAction?.Invoke();return;}
         if(e.Key==Key.G&&(stage is Stage.Instructions or Stage.Running)){e.Handled=true;if(!e.IsRepeat)Input("GREEN",true,Stopwatch.GetTimestamp());}
     }
     private void Release(object sender,KeyEventArgs e){if(!hardware&&e.Key==Key.G)Input("GREEN",false,Stopwatch.GetTimestamp());}
@@ -197,7 +242,8 @@ public partial class MainWindow : Window
             if(hardware&&(!serial.Fresh||!serial.Neutral)){notice.Text="Reconnect and verify the console, then release all controls.";return;}
             held.Clear();serial.Clear();restarts++;frame=0;presses.Clear();onset=frameStart=0;BuildField();stage=Stage.Running;
         }
-        ModuleFlow.SetConnectionResume(this,Resume);p.Children.Add(Button("Resume",Resume,true));
+        resumeArmed=false;resumeAction=Resume;ModuleFlow.SetConnectionResume(this,Resume);p.Children.Add(Button("Resume",Resume,true));
+        p.Children.Add(Text(hardware?"Press the green button to resume.":"Press Enter to resume.",14,Muted));
         p.Children.Add(Button("End review",integrated?RequestExit:ResultsPage));
         if(practice&&integratedFull)p.Children.Add(ModuleFlow.SkipButton(SkipPractice));
     }

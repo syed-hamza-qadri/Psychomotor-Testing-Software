@@ -15,14 +15,56 @@ namespace ZbaReview;
 public partial class MainWindow : Window
 {
     private bool integrated,closingReview,confirming,scoredInstructions;
-    internal void BeginIntegrated(bool fullSession,bool console){integrated=true;hardwareCheck.IsChecked=console;Loaded+=(_,_)=>Start(true,fullSession);}
+    private ModuleCheckpoint? checkpoint;
+    private bool resumed;
+    private int resumedAt;
+    internal void BeginIntegrated(bool fullSession,bool console,ModuleCheckpoint? progress=null)
+    {
+        integrated=true;hardwareCheck.IsChecked=console;checkpoint=progress;
+        Loaded+=(_,_)=>{if(checkpoint?.Resume is string saved&&fullSession&&ResumeSetup(saved))return;Start(true,fullSession);};
+    }
+    private sealed record Saved(int Seed,List<Result> Results);
+    private void SaveProgress()
+    {
+        if(checkpoint is null||practice||!full)return;
+        checkpoint.Save(JsonSerializer.Serialize(new Saved(seed,testResults)));
+    }
+    // Continues the scored trials from the last saved trial. The trial that was running is shown again.
+    private bool ResumeSetup(string json)
+    {
+        hardware=hardwareCheck.IsChecked==true;
+        Saved? saved;
+        try{saved=JsonSerializer.Deserialize<Saved>(json);}catch(Exception){return false;}
+        if(saved is null||saved.Results.Count>=Limits.ScoredTrials)return false;
+        List<Trial> check;
+        try{check=Plan.Create(saved.Seed,false);}catch(Exception){return false;}
+        if(check.Count!=Limits.ScoredTrials)return false;
+        for(int i=0;i<saved.Results.Count;i++)if(saved.Results[i].Trial!=check[i].Number)return false;
+        if(!hardware)serial.Dispose();
+        seed=saved.Seed;full=true;practice=false;scoredInstructions=true;practiceResults.Clear();testResults.Clear();testResults.AddRange(saved.Results);
+        practicePlan.Clear();resumed=true;resumedAt=testResults.Count;
+        bool second=testResults.Count>=Limits.PhaseTrials;
+        ShowInstructions(second?"Part 2: time and position":"Part 1: time only",
+            (second?"The next trials ask for both. First press GREEN for the crossing time. Then move the marker with GREEN / RED to the crossing position and confirm with BLACK. No feedback will be displayed."
+                :"In these trials only press GREEN when you estimate the dot reaches the second line. No feedback will be displayed.")
+            +$" The test continues from trial {testResults.Count+1} of {Limits.ScoredTrials}.",ResumeTrials);
+        return true;
+    }
+    private void ResumeTrials()
+    {
+        plan=Plan.Create(seed,false);index=testResults.Count;scoredPlan=plan.ToList();
+        BuildField();Ready();
+    }
     internal ReviewModuleResult CaptureIntegrated()
     {
         var rows=full?testResults:practiceResults;
-        bool done=state==Stage.Results&&(full?testResults.Count==48:practiceResults.Count==6);
+        bool done=state==Stage.Results&&(full?testResults.Count==Limits.ScoredTrials:practiceResults.Count==6);
         var mdt=Plan.MedianAbsolute(rows.Select(r=>r.TimeErrorS));var mdd=Plan.MedianAbsolute(rows.Select(r=>r.PositionError));
+        var summary=Plan.Summarise(rows);
         return ReviewModuleResult.Create("ZBA",done,$"Median time deviation {mdt:0.000} s; median position deviation {mdd:0.0} units",new{
-            version="zba-review-v8",seed,practicePlan,scoredPlan,practice=practiceResults,test=testResults,metrics=new{medianTimeS=mdt,medianPosition=mdd},completed=done
+            version="zba-review-v9",resumed,resumedAtTrial=resumed?resumedAt+1:0,seed,practicePlan,scoredPlan,practice=practiceResults,test=testResults,
+            metrics=new{medianTimeS=mdt,medianPosition=mdd,summary.TimeValid,summary.DirectionValid,summary.TimeMissing,summary.DirectionMissing,summary.Early,summary.OnTime,summary.Late,summary.MeanSignedTimeErrorS,summary.MedianSignedTimeErrorS,
+                timeTrials=Limits.ScoredTrials,directionTrials=Limits.PhaseTrials,timingGraceSeconds=Limits.TimingGraceSeconds,positionSeconds=Limits.PositionSeconds},completed=done
         });
     }
     private enum Stage { Menu, Instructions, Ready, Visible, Timing, Position, Feedback, Gap, Paused, Results }
@@ -44,7 +86,8 @@ public partial class MainWindow : Window
     private readonly List<Result> practiceResults=new(), testResults=new();
     private List<Trial> plan=new();
     private List<Trial> scoredPlan=new(),practicePlan=new();
-    private Action? instructionNext;
+    private Action? instructionNext,pauseResume;
+    private bool greenArmed;
     private Trial Current=>plan[index];
     private int index,seed;
     private bool practice,full,hardware;
@@ -89,7 +132,7 @@ public partial class MainWindow : Window
         menuPanel=new StackPanel{Width=580};
         scroll.Content=Card(menuPanel);Root.Children.Add(scroll);
         menuPanel.Children.Add(Txt("Time-Movement Anticipation",32,Ink,true));
-        menuPanel.Children.Add(Txt("Standalone module review · 48 scored trials",16,Muted));
+        menuPanel.Children.Add(Txt("Standalone module review · 48 scored trials in two phases",16,Muted));
         var info=Txt("Follow the green dot. After it disappears, press GREEN when you think it reaches the second red line. Then adjust the orange marker to the estimated crossing position with GREEN / RED. Confirm with the black AudioLow button.",17);info.Margin=new Thickness(0,25,0,14);menuPanel.Children.Add(info);
         menuPanel.Children.Add(Txt("Keyboard: G = green  ·  R = red  ·  Enter = black confirmation",14,Muted));
         menuPanel.Children.Add(Txt("Esc pauses the trial; no scoring feedback is shown in the test.",14,Muted));
@@ -98,7 +141,7 @@ public partial class MainWindow : Window
         menuPanel.Children.Add(Btn("Connect selected port",()=>{if(ports.SelectedItem is string p){serial.Connect(p);hardwareCheck.IsChecked=true;}}));
         connection=Txt(serial.Status,13,Muted);menuPanel.Children.Add(connection);
         menuPanel.Children.Add(Btn("Practice only · 2 timing + 4 combined",()=>Start(true,false),true));
-        menuPanel.Children.Add(Btn("Full session · practice + 48 trials",()=>Start(true,true),true));
+        menuPanel.Children.Add(Btn("Full session · practice + 48 trials (24 + 24)",()=>Start(true,true),true));
         menuPanel.Children.Add(Btn("Close review",Close));
     }
     private void Start(bool isPractice,bool fullSession)
@@ -108,7 +151,7 @@ public partial class MainWindow : Window
         if(!hardware)serial.Dispose();
         seed=Random.Shared.Next();full=fullSession;practice=isPractice;scoredInstructions=false;practiceResults.Clear();testResults.Clear();
         scoredPlan.Clear();practicePlan.Clear();
-        ShowInstructions("Timing estimation","Watch the moving dot. It may travel straight, curve into a straight approach, or repeat a wave. After it vanishes, the same movement pattern continues: a repeating wave remains a repeating wave. Press GREEN when you estimate it reaches the second line. Try two timing examples first.",()=>LoadPlan(isPractice));
+        ShowInstructions("Timing estimation","Watch the moving dot. It may travel in a straight line, along a diagonal, or in a repeating wave. After it vanishes, it keeps moving in exactly the same way. Press GREEN when you estimate it reaches the second line. Try two timing examples first.",()=>LoadPlan(isPractice));
     }
     private void LoadPlan(bool isPractice)
     {
@@ -153,14 +196,14 @@ public partial class MainWindow : Window
             double t=Elapsed(epoch,now);
             if(state==Stage.Visible&&t>=Current.HideSeconds){state=Stage.Timing;instruction.Text=practice?"Press GREEN when you estimate the crossing":"";secondary.Text="";}
             Draw(t);
-            if(state==Stage.Timing&&t>=Current.CrossingSeconds+6){if(Current.TimingOnly)FinishTrial(now);else BeginPosition(now);}
+            if(state==Stage.Timing&&t>=Current.CrossingSeconds+Limits.TimingGraceSeconds){if(Current.TimingOnly)FinishTrial(now);else BeginPosition(now);}
         }
         else if(state==Stage.Position)
         {
             int dir=(moving.Contains("GREEN")?1:0)-(moving.Contains("RED")?1:0);
             if(!Current.Vertical)dir=-dir; // horizontal trajectory: green moves marker up.
             if(dir!=0)pointer=MarkerMotion.Hold(pointer,dir,Current.MarkerLimit,Elapsed(markerPressTick,now),dt);Draw(0);
-            if(Elapsed(phaseStart,now)>=15)FinishTrial(now);
+            if(Elapsed(phaseStart,now)>=Limits.PositionSeconds)FinishTrial(now);
         }
         else if(state==Stage.Gap&&Elapsed(phaseStart,now)>=0.9)
             Advance();
@@ -174,13 +217,14 @@ public partial class MainWindow : Window
     }
     private void Handle(string name,bool down,long tick)
     {
-        if(!down){held.Remove(name);moving.Remove(name);return;}if(!held.Add(name))return;
+        if(!down){held.Remove(name);moving.Remove(name);if(name=="GREEN"&&greenArmed&&state==Stage.Paused){greenArmed=false;pauseResume?.Invoke();}return;}if(!held.Add(name))return;
         if(state==Stage.Instructions&&name=="GREEN"){NextInstruction();return;}
-        if(state==Stage.Feedback&&(name=="AUDIOLOW")){Advance();return;}
+        if(state==Stage.Feedback&&(name=="AUDIOLOW"||name=="GREEN")){Advance();return;}
+        if(state==Stage.Paused&&name=="GREEN"){greenArmed=true;return;}
         if(state==Stage.Timing && name=="GREEN")
         {
             double t=Elapsed(epoch,tick);
-            if(t>=Current.HideSeconds && t<=Current.CrossingSeconds+6){responseTime=t;if(Current.TimingOnly)FinishTrial(Stopwatch.GetTimestamp());else BeginPosition(Stopwatch.GetTimestamp());}
+            if(t>=Current.HideSeconds && t<=Current.CrossingSeconds+Limits.TimingGraceSeconds){responseTime=t;if(Current.TimingOnly)FinishTrial(Stopwatch.GetTimestamp());else BeginPosition(Stopwatch.GetTimestamp());}
         }
         else if(state==Stage.Position&&tick>=phaseStart)
         {
@@ -193,7 +237,9 @@ public partial class MainWindow : Window
     {
         if(e.Key==Key.Escape){e.Handled=true;if(!e.IsRepeat){if(integrated)RequestExit();else if(IsActiveTrial())Pause("Test paused. Resume will restart the current trial.");else if(state==Stage.Menu)Close();else ShowMenu();}return;}
         if(e.Key==Key.P&&Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){e.Handled=true;if(IsActiveTrial())Pause("Operator paused the test.");return;}
-        if(hardware||state==Stage.Menu||state==Stage.Results||state==Stage.Paused)return;
+        if(hardware||state==Stage.Menu||state==Stage.Results)return;
+        if(e.Key==Key.Enter&&state==Stage.Paused){e.Handled=true;if(!e.IsRepeat)pauseResume?.Invoke();return;}
+        if(state==Stage.Paused)return;
         if(e.Key==Key.Enter&&state==Stage.Instructions){e.Handled=true;if(!e.IsRepeat)NextInstruction();return;}
         string? key=e.Key switch{Key.G=>"GREEN",Key.R=>"RED",Key.Enter=>"AUDIOLOW",_=>null};
         if(key!=null){e.Handled=true;if(!e.IsRepeat)Handle(key,true,Stopwatch.GetTimestamp());}
@@ -265,10 +311,11 @@ public partial class MainWindow : Window
     {
         var result=Plan.Score(Current,responseTime,responsePos);
         (practice?practiceResults:testResults).Add(result);
+        if(!practice)SaveProgress();
         phaseStart=now;state=practice?Stage.Feedback:Stage.Gap;
         if(practice)
         {
-            instruction.Text="Practice feedback — press BLACK to continue";
+            instruction.Text="Practice feedback — press BLACK or GREEN to continue";
             secondary.Text=$"Timing: {(result.TimeErrorS is double te?$"{Math.Abs(te):0.00} s {(te<0?"early":te>0?"late":"difference")}":"No response")}";
             if(responseTime.HasValue)secondary.Text+="  ·  Green dot = actual crossing; orange dot = ball at your GREEN press.";
             if(!Current.TimingOnly)secondary.Text+=$"  ·  Position difference: {(result.PositionError is double pe?$"{Math.Abs(pe):0} units":"No response")}";
@@ -288,6 +335,10 @@ public partial class MainWindow : Window
             if(practice&&index==2)
             {
                 ShowInstructions("Movement estimation","Now estimate both the crossing time and the crossing position. After GREEN registers the time, tap GREEN / RED for small adjustments or hold a button for smooth movement along the target line. Press BLACK to confirm the position.",()=>{BuildField();Ready();});return;
+            }
+            if(!practice&&index==Limits.PhaseTrials)
+            {
+                ShowInstructions("Part 2: time and position","The next 24 trials ask for both. First press GREEN for the crossing time. Then move the marker with GREEN / RED to the crossing position and confirm with BLACK. No feedback will be displayed.",()=>{BuildField();Ready();});return;
             }
             Ready();return;
         }
@@ -316,7 +367,7 @@ public partial class MainWindow : Window
     private void ShowPracticeTransition()
     {
         scoredInstructions=true;
-        ShowInstructions("Ready for the test","There are 48 scored trials. First estimate the crossing time with GREEN, then move the marker with GREEN / RED and confirm with BLACK. No feedback will be displayed.",()=>LoadPlan(false));
+        ShowInstructions("Part 1: time only","There are 48 scored trials in two parts. In the first 24 trials only press GREEN when you estimate the dot reaches the second line. No feedback will be displayed.",()=>LoadPlan(false));
     }
     private void ShowInstructions(string title,string body,Action next)
     {
@@ -351,7 +402,8 @@ public partial class MainWindow : Window
             if(hardware&&(!serial.Fresh||!serial.Neutral)){status.Text="Reconnect and verify the console, then release all controls.";return;}
             held.Clear();moving.Clear();serial.Clear();BuildField();if(completed)Advance();else Ready();
         }
-        ModuleFlow.SetConnectionResume(this,Resume);stack.Children.Add(Btn("Resume",Resume,true));
+        pauseResume=Resume;ModuleFlow.SetConnectionResume(this,Resume);stack.Children.Add(Btn("Resume",Resume,true));
+        stack.Children.Add(Txt(hardware?"Press the green button to resume.":"Press Enter to resume.",14,Muted));
         stack.Children.Add(Btn("End session",integrated?RequestExit:ShowResults));
         if(integrated&&full&&practice&&!scoredInstructions)stack.Children.Add(ModuleFlow.SkipButton(SkipPractice));
     }
@@ -360,7 +412,7 @@ public partial class MainWindow : Window
         state=Stage.Results;if(integrated){Close();return;}Clear();var stack=Center();
         stack.Children.Add(Txt("Session review",30,Ink,true));
         var rows=practice?practiceResults:testResults;
-        stack.Children.Add(Txt(!practice?$"Scored trials: {testResults.Count} / 48":$"Practice trials: {practiceResults.Count} / 6",17,Muted));
+        stack.Children.Add(Txt(!practice?$"Scored trials: {testResults.Count} / {Limits.ScoredTrials}":$"Practice trials: {practiceResults.Count} / 6",17,Muted));
         int complete=rows.Count(r=>r.Status=="Complete");
         stack.Children.Add(Txt($"Complete responses: {complete} of {rows.Count}",18));
         var times=rows.Where(r=>r.TimeErrorS.HasValue).Select(r=>Math.Abs(r.TimeErrorS!.Value)).ToArray();

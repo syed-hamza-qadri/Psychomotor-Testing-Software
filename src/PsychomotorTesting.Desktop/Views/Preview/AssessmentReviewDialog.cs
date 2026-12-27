@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using PsychomotorTesting.Desktop.Modules;
 using static PsychomotorTesting.Desktop.Views.Preview.PreviewUi;
 namespace PsychomotorTesting.Desktop.Views.Preview;
 internal sealed class AssessmentReviewDialog:Window
@@ -15,21 +16,21 @@ internal sealed class AssessmentReviewDialog:Window
         var body=Stack(Text(title,22,true),Gap(8),Note(message),Gap(18));
         if(reasonRequired)
         {
-            var reasons=Select(new[]{"Candidate requested a break","Candidate withdrew","Operator ended review","Technical or timing issue","Other"},2,440);
+            var reasons=Select(EndReasons.All,EndReasons.Default,440);
             var other=Input("",440);other.MaxLength=350;other.Visibility=Visibility.Collapsed;
-            reasons.SelectionChanged+=(_,_)=>other.Visibility=reasons.SelectedIndex==4?Visibility.Visible:Visibility.Collapsed;
+            reasons.SelectionChanged+=(_,_)=>other.Visibility=reasons.SelectedIndex==EndReasons.OtherIndex?Visibility.Visible:Visibility.Collapsed;
             var error=Note("");
             body.Children.Add(Field("Reason for ending assessment",reasons));body.Children.Add(other);body.Children.Add(error);
             body.Children.Add(Row(Button("Cancel",()=>DialogResult=false),Button("End session",()=>{
-                if(reasons.SelectedIndex==4&&string.IsNullOrWhiteSpace(other.Text)){error.Text="Enter the reason.";return;}
-                Reason=reasons.SelectedIndex==4?"Other: "+other.Text.Trim().Replace("\r"," ").Replace("\n"," ").Replace("\t"," "):(string)reasons.SelectedItem;
+                if(reasons.SelectedIndex==EndReasons.OtherIndex&&string.IsNullOrWhiteSpace(other.Text)){error.Text="Enter the reason.";return;}
+                Reason=reasons.SelectedIndex==EndReasons.OtherIndex?"Other: "+other.Text.Trim().Replace("\r"," ").Replace("\n"," ").Replace("\t"," "):(string)reasons.SelectedItem;
                 DialogResult=true;
             },true)));
         }
         else
         {
             body.Children.Add(Row(Button("End session",()=>{
-                var confirmation=new AssessmentReviewDialog(this,"End assessment?","Completed results will be retained. This assessment will be marked incomplete.",reasonRequired:true);
+                var confirmation=new AssessmentReviewDialog(this,"End assessment?","Completed results are retained. A full assessment ended for a break, illness or technical issue can be resumed within 24 hours. Any other reason marks it incomplete.",reasonRequired:true);
                 if(confirmation.ShowDialog()==true){Reason=confirmation.Reason;DialogResult=false;}
             }),Button(primary,()=>DialogResult=true,true)));
         }

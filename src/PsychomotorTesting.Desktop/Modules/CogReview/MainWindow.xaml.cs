@@ -13,15 +13,52 @@ namespace CogReview;
 public partial class MainWindow : Window
 {
     private bool integrated,closingReview,confirming,initialInstructions;
-    internal void BeginIntegrated(bool fullSession,bool console){integrated=true;useHardware.IsChecked=console;Loaded+=(_,_)=>Start(!fullSession);}
+    private ModuleCheckpoint? checkpoint;
+    private bool resumed;
+    private int resumedAt;
+    internal void BeginIntegrated(bool fullSession,bool console,ModuleCheckpoint? progress=null)
+    {
+        integrated=true;useHardware.IsChecked=console;checkpoint=progress;
+        Loaded+=(_,_)=>{if(checkpoint?.Resume is string saved&&fullSession&&ResumeSetup(saved))return;Start(!fullSession);};
+    }
+    private sealed record Saved(int Seed,List<Response> Results);
+    private void SaveProgress()
+    {
+        if(checkpoint is null||mode!=Mode.Scored)return;
+        checkpoint.Save(JsonSerializer.Serialize(new Saved(seed,scored)));
+    }
+    // Continues the scored test from the last saved item. The item that was running is shown again and flagged.
+    private bool ResumeSetup(string json)
+    {
+        hardware=useHardware.IsChecked==true;
+        try
+        {
+            var saved=JsonSerializer.Deserialize<Saved>(json);
+            string path=Path.Combine(AppContext.BaseDirectory,"review-rules.json");
+            rules=JsonSerializer.Deserialize<Rules>(File.ReadAllText(path))??throw new InvalidDataException("Missing rules.");rules.Validate();
+            if(saved is null)return false;
+            seed=saved.Seed;plan=Generator.Create(seed);
+            if(saved.Results.Count>=plan.Scored.Length)return false;
+            for(int i=0;i<saved.Results.Count;i++)if(saved.Results[i].Number!=plan.Scored[i].Number)return false;
+            scored.Clear();scored.AddRange(saved.Results);
+        }
+        catch(Exception){return false;}
+        if(!hardware)serial.Dispose();
+        practiceOnly=false;practice.Clear();held.Clear();serial.Clear();
+        resumed=true;resumedAt=scored.Count;mode=Mode.Scored;
+        Instructions();
+        return true;
+    }
     internal ReviewModuleResult CaptureIntegrated()
     {
         bool done=stage==Stage.Results&&(practiceOnly?practice.Count==10:scored.Count==200);
         var m=Scoring.Calculate(scored,rules);
         return ReviewModuleResult.Create("COG",done,practiceOnly?$"Practice correct {practice.Count(x=>x.Correct)}/{practice.Count}":$"Correct {m.Correct}/200; accuracy {m.Accuracy:0.0}%",new{
-            version="cog-review-v2",seed,practice,scored,metrics=practiceOnly?null:m,rules,completed=done
+            version="cog-review-v2",resumed,resumedAtItem=resumed?resumedAt+1:0,seed,practice,scored,metrics=practiceOnly?null:m,rules,completed=done
         });
     }
+    private bool resumeArmed;
+    private Action? resumeAction;
     private enum Stage { Menu, GuideScan, GuideAnswer, GuideFeedback, Practice, PracticeFeedback, Instructions, AwaitFrame, Scored, Paused, Results }
     private enum Mode { Guided, Practice, Scored }
     private Stage stage=Stage.Menu;
@@ -213,8 +250,9 @@ public partial class MainWindow : Window
     private void Input(string name,bool down,long tick)
     {
         if(name is not ("GREEN" or "RED"))return;
-        if(!down){held.Remove(name);return;}
+        if(!down){held.Remove(name);if(name=="GREEN"&&stage==Stage.Paused&&resumeArmed){resumeArmed=false;resumeAction?.Invoke();}return;}
         if(!held.Add(name))return;
+        if(stage==Stage.Paused){if(name=="GREEN")resumeArmed=true;return;}
         bool answer=name=="GREEN";
         if(stage==Stage.GuideAnswer&&tick>=phaseStart)
         {
@@ -244,6 +282,7 @@ public partial class MainWindow : Window
         if(e.Key==Key.P&&Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){e.Handled=true;if(IsTrial())Pause("Operator paused the test.");return;}
         if(e.Key==Key.Enter&&initialInstructions&&stage==Stage.Instructions){e.Handled=true;if(!e.IsRepeat){initialInstructions=false;mode=Mode.Guided;index=0;BuildTrialScreen();StartGuide();}return;}
         if(e.Key==Key.Enter&&stage==Stage.Instructions&&!practiceOnly){e.Handled=true;if(!e.IsRepeat)BeginScored();return;}
+        if(e.Key==Key.Enter&&stage==Stage.Paused&&!hardware){e.Handled=true;if(!e.IsRepeat)resumeAction?.Invoke();return;}
         string? name=e.Key switch{Key.G=>"GREEN",Key.R=>"RED",_=>null};
         if(name==null||hardware||stage==Stage.Menu||stage==Stage.Results||stage==Stage.Paused)return;
         e.Handled=true;if(!e.IsRepeat)Input(name,true,Stopwatch.GetTimestamp());
@@ -267,7 +306,7 @@ public partial class MainWindow : Window
         else
         {
             scored.Add(row);if(index+1==plan.Scored.Length){Results();return;}
-            index++;restarts=0;Prepare();
+            index++;restarts=0;SaveProgress();Prepare();
         }
     }
     private void Next()
@@ -293,6 +332,7 @@ public partial class MainWindow : Window
             p.Children.Add(Text("Cognitrone",35,Ink,true));p.Children.Add(Text("Test instructions",25,Ink,true));
             p.Children.Add(Text("Compare the lower figure with the four upper figures. Press GREEN if it matches any of them; press RED if it matches none.",22));
             p.Children.Add(Text("Work quickly and accurately. The test contains 200 items. No answers, highlighting or score will be displayed during the test.",17,Muted));
+            if(resumed)p.Children.Add(Text($"The test continues from item {scored.Count+1} of {plan.Scored.Length}.",16,Muted));
             p.Children.Add(Button("Start test",BeginScored,true));
             p.Children.Add(Text(hardware?"Press the green button to enter.":"Press G or Enter to begin.",14,Muted));
         }
@@ -303,7 +343,7 @@ public partial class MainWindow : Window
     {
         if(practiceOnly||stage!=Stage.Instructions)return;
         if(hardware&&!serial.Fresh){ThemedDialog.Info(this,"Psychomotor Testing","Console connection is not ready.");return;}
-        mode=Mode.Scored;index=0;restarts=0;BuildTrialScreen();Prepare();
+        mode=Mode.Scored;index=scored.Count;restarts=resumed?1:0;BuildTrialScreen();Prepare();
     }
     private void Pause(string reason)
     {
@@ -325,7 +365,8 @@ public partial class MainWindow : Window
             else if(mode==Mode.Practice&&committed){BuildTrialScreen();Next();}
             else{restarts++;BuildTrialScreen();Prepare();}
         }
-        ModuleFlow.SetConnectionResume(this,Resume);p.Children.Add(Button("Resume",Resume,true));
+        resumeArmed=false;resumeAction=Resume;ModuleFlow.SetConnectionResume(this,Resume);p.Children.Add(Button("Resume",Resume,true));
+        p.Children.Add(Text(hardware?"Press the green button to resume.":"Press Enter to resume.",14,Muted));
         p.Children.Add(Button("End review",integrated?RequestExit:Results));
         if(integrated&&!practiceOnly&&mode!=Mode.Scored)p.Children.Add(ModuleFlow.SkipButton(SkipPractice));
     }

@@ -14,6 +14,7 @@ public static class Plan
 {
     public const int Cols=22,Rows=13,DotCount=20;
     public const double Step=.5,Cycle=2.5;
+    public const int Intervals=240;
     public static readonly Cell[] Cells=(from y in Enumerable.Range(0,Rows) from x in Enumerable.Range(0,Cols) select new Cell(x,y)).ToArray();
     private static readonly Square[] UnitSquares=(from y in Enumerable.Range(0,Rows-1) from x in Enumerable.Range(0,Cols-1) select new Square(new(x,y),new(x+1,y),new(x,y+1),new(x+1,y+1))).ToArray();
     public static bool Valid(HashSet<Cell> dots,Square? target)
@@ -36,7 +37,7 @@ public static class Plan
     public static Trial[] Create(int seed,bool practice)
     {
         var rng=new Random(seed);
-        int n=practice?15:480;
+        int n=practice?15:Intervals;
         var order=new bool[n];
         if(practice)
         {
@@ -46,23 +47,27 @@ public static class Plan
         }
         else
         {
-            // 40 targets / 20 minutes. Six short onset gaps (2.5 s),
-            // other gaps vary; total duration and target count are fixed.
-            int first=1,tail=rng.Next(5,16);
-            var gaps=Enumerable.Repeat(1,6).Concat(Enumerable.Repeat(13,33)).ToArray();
-            int desired=n-1-tail-first;
-            for(int i=6;i<gaps.Length;i++)gaps[i]=rng.Next(8,21);
-            while(gaps.Sum()!=desired)
+            // 40 targets in 240 intervals: 10 in each quarter of 60 intervals, the first one early.
+            // A target is never closer than 3 intervals to the next one, and the last 5 intervals have no target.
+            const int quarter=60,perQuarter=10,minGap=3,tail=5;
+            var picked=new List<int>();
+            for(int q=0;q<n/quarter;q++)
             {
-                bool increase=gaps.Sum()<desired;
-                int i=rng.Next(6,gaps.Length);
-                if(increase&&gaps[i]<20)gaps[i]++;
-                else if(!increase&&gaps[i]>8)gaps[i]--;
+                int low=q*quarter,high=low+quarter-1-(q==n/quarter-1?tail:0);
+                while(true)
+                {
+                    var set=new List<int>();
+                    int from=low;
+                    if(q==0){set.Add(1);from=1+minGap;}
+                    int need=perQuarter-set.Count,range=high-from+1-(need-1)*(minGap-1);
+                    var pool2=Enumerable.Range(0,range).ToArray();rng.Shuffle(pool2.AsSpan());
+                    var chosen=pool2.Take(need).Order().ToArray();
+                    for(int k=0;k<need;k++)set.Add(from+chosen[k]+k*(minGap-1));
+                    if(picked.Count>0&&set[0]-picked[^1]<minGap)continue;
+                    picked.AddRange(set);break;
+                }
             }
-            do{rng.Shuffle(gaps.AsSpan());}
-            while(Enumerable.Range(0,gaps.Length-1).Any(i=>gaps[i]==1&&gaps[i+1]==1));
-            int position=first;order[position]=true;
-            foreach(int gap in gaps){position+=gap;order[position]=true;}
+            foreach(int position in picked)order[position]=true;
         }
         var dots=new HashSet<Cell>();
         var pool=Cells.ToArray();rng.Shuffle(pool.AsSpan());

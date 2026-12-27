@@ -6,7 +6,7 @@ public readonly record struct Coord(double X,double Y)
 }
 public static class Track
 {
-    public const double Width=34,Speed=140,Limit=90,Deadzone=.065,EndRadius=14;
+    public const double Width=34,Speed=140,Limit=300,Deadzone=.065,EndRadius=14;
     public static readonly Coord[] Points=Build();
     public static readonly Coord[] Gates=BuildGates();
     private static Coord[] Build()

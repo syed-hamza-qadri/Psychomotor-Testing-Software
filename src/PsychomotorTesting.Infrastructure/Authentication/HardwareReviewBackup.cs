@@ -4,19 +4,6 @@ namespace PsychomotorTesting.Infrastructure.Authentication;
 
 public sealed partial class StagingAuthentication
 {
-    private void RecoverUnfinishedReviews()
-    {
-        lock(_gate)
-        {
-            using var connection=AuthDatabase.Open(_file,KeyText(),false);
-            if(!ReviewTablesExist(connection))return;
-            using var tx=connection.BeginTransaction();
-            using var cmd=ReviewCommand(connection,tx,
-                "UPDATE AssessmentReviewSessionsV1 SET Status='Incomplete',Reason='Application closed before the session was finalized.',EndedUtc=$now WHERE Status='In progress';",("$now",Now));
-            cmd.ExecuteNonQuery();tx.Commit();
-        }
-    }
-
     // A backup is bound to the same Windows DPAPI identity. It is not a
     // portable recovery key, and restore is never allowed over an open database.
     public void CreateHardwareReviewBackup(AuthSession session,string destination)

@@ -6,4 +6,5 @@
 * Restore today is a Debug option only: `--restore-portable`.
 * Diagnostic log is in the same local data area. It holds error type and operation only, no personal data.
 * A second copy of the program cannot start while the first runs.
+* Interrupted sessions: a full assessment that was ended for a break, illness or technical issue, or that stopped because of a power cut or crash, is listed under Session setup, Interrupted sessions. Resume (after the console pre check) continues from the interrupted unit of the same module. It is possible within 24 hours and twice at most. Close as incomplete keeps the completed results and ends the session. Withdrawn, invalid and operator ended sessions cannot be resumed. The reasons and times are printed in the report.
 * If the console is not detected, check the COM port in the pre check and that the board shows as a USB serial device.
