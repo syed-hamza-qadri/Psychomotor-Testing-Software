@@ -30,6 +30,7 @@ public sealed partial class StagingAuthentication
                 destination=Path.GetFullPath(destination);
                 if(!destination.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)||File.Exists(destination))throw new InvalidOperationException("Choose a new ZIP filename.");
                 if(_reviewLeases.Count!=0)throw new InvalidOperationException("Finish the active review first.");
+                EnsureBackupSpace(destination);
                 using(var connection=AuthDatabase.Open(_file,KeyText(),false))
                 using(var db=AuthDatabase.FromConnection(connection))
                 {var actor=RequireSession(db,session,true);Audit(db,actor.Id,"PortableBackupRequested");db.SaveChanges();}
@@ -54,6 +55,7 @@ public sealed partial class StagingAuthentication
                     using(var e=zip.GetEntry("accounts.db")!.Open())
                         if(!CryptographicOperations.FixedTimeEquals(SHA256.HashData(e),digest))throw new InvalidOperationException("Backup verification failed.");
                     File.Move(temp,destination,false);
+                    RecordBackup(session);
                 }
                 finally{if(File.Exists(temp))File.Delete(temp);}
             }

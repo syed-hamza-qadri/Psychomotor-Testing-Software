@@ -552,6 +552,7 @@
 
                     <TextBlock x:Name="LoginStatus" Foreground="#9B1226" FontSize="13" TextWrapping="Wrap" Margin="0,9,0,0" Visibility="Collapsed"/>
                     <Button x:Name="InitialSetupButton" Content="Create first administrator" Style="{StaticResource LoginModeButton}" Click="InitialSetup_Click" Visibility="Collapsed" Margin="0,12,0,0"/>
+                    <Button x:Name="RestoreButton" Content="Restore from backup" Style="{StaticResource LoginModeButton}" Click="Restore_Click" Visibility="Collapsed" Margin="0,12,0,0"/>
                     <Button x:Name="SwitchModeButton" Content="Switch to Administration Mode" Style="{StaticResource LoginModeButton}" Click="SwitchMode_Click" Margin="0,12,0,0" TabIndex="4"/>
 
                     <!-- AUTHORIZATION NOTICE -->

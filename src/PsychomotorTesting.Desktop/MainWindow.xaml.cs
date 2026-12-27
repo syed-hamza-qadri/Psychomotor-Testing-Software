@@ -63,6 +63,8 @@ public partial class MainWindow : Window
         SignInButton.IsEnabled = _auth is not null && !_busy && !_needsSetup;
         InitialSetupButton.Visibility = _needsSetup ? Visibility.Visible : Visibility.Collapsed;
         InitialSetupButton.IsEnabled = !_busy;
+        RestoreButton.Visibility = _needsSetup ? Visibility.Visible : Visibility.Collapsed;
+        RestoreButton.IsEnabled = !_busy;
     }
 
     private void SwitchMode_Click(object sender, RoutedEventArgs e)
@@ -73,6 +75,30 @@ public partial class MainWindow : Window
         UsernameInput.Clear(); PasswordInput.Clear(); VisiblePasswordInput.Clear();
         ShowStatus(_auth is null ? "" : "Authentication staging — use test credentials only.");
         UpdateMode(); UsernameInput.Focus();
+    }
+
+    // Restore from a portable backup. Only a profile without an administrator is replaced, so existing data can never be overwritten here.
+    private async void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        if (_auth is null || !_needsSetup || _busy) return;
+        var auth = _auth;
+        var pick = new Microsoft.Win32.OpenFileDialog { Filter = "Portable encrypted backup (*.zip)|*.zip" };
+        if (pick.ShowDialog(this) != true) return;
+        var key = new Views.Preview.RecoveryKeyDialog(this, null);
+        if (key.ShowDialog() != true) return;
+        _busy = true; UpdateMode();
+        try
+        {
+            await Task.Run(() => auth.RestoreIntoEmptyProfile(pick.FileName, key.KeyText));
+            Views.Preview.ThemedDialog.Info(this, "Restore complete", "The data was restored. The application will close now. Open it again and sign in with the restored account.");
+            Application.Current.Shutdown(0);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Fault("portable-restore", ex);
+            Views.Preview.ThemedDialog.Info(this, "Restore not completed", "Check the recovery key and the backup file. The application will close now. Open it again to retry.");
+            Application.Current.Shutdown(1);
+        }
     }
 
     private async void InitialSetup_Click(object sender, RoutedEventArgs e)

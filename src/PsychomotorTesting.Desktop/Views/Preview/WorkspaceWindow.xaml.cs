@@ -146,6 +146,7 @@ public partial class WorkspaceWindow : Window
         catch { if(!_ending) { Notice("Encrypted workspace unavailable. Sign in again."); ReturnToLogin(this,new RoutedEventArgs()); } return; }
         finally{_loading=false;skeletonDelay.Stop();}
         if(!_ending) Navigate("Dashboard");
+        if(!_ending&&CanEdit)BackupReminder();
     }
     private async Task VerifySession()
     {

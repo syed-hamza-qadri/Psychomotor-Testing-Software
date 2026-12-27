@@ -71,6 +71,7 @@ public static class AssessmentReviewVerification
                 var backup=Path.Combine(root,"VerifiedBackup.zip");
                 store.CreateHardwareReviewBackup(auth,backup);
                 Check(File.Exists(backup),"Backup created");
+                Check(store.LastBackupUtc(auth) is not null,"Backup date recorded");
                 Reject(()=>store.CreateHardwareReviewBackup(auth,backup));
                 using(var zip=System.IO.Compression.ZipFile.OpenRead(backup))
                     Check(zip.Entries.Count==2&&zip.GetEntry("accounts.db")!=null&&zip.GetEntry("database-key.dpapi")!=null,"Backup entries");

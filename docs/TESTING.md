@@ -22,7 +22,7 @@ The file `docs\ci\build-and-test.yml` is a GitHub Actions workflow that builds t
 
 ## What is not covered
 
-* The data layer (sign in, lockout, keys, backup, restore, upgrade). Debug builds have `--verify-*` options (`--verify-auth`, `--verify-storage`, `--verify-candidates`, `--verify-assessment-review`, `--verify-workspace`), which show results in a message box. `--verify-workspace` creates 10,000 test candidates and checks paging, search and backup, so it is the heavy data test.
+* The data layer (sign in, lockout, keys, backup, backup date, restore, restore from the sign in screen, upgrade). Debug builds have `--verify-*` options (`--verify-auth`, `--verify-storage`, `--verify-candidates`, `--verify-assessment-review`, `--verify-workspace`), which show results in a message box. `--verify-workspace` creates 10,000 test candidates and checks paging, search and backup, so it is the heavy data test.
 * The user interface.
 * The save and resume of an interrupted session in the encrypted database. `--verify-assessment-review` (Debug) checks it: checkpoint, pause, resume after a stop, the limit of two resumes, the 24 hour window and the report history. It needs the Windows build.
 * A real power cut or forced close in each module. Check on Windows: end the application from Task Manager during each of the five modules in a full assessment, start it again, resume from Interrupted sessions and confirm that completed modules are kept and the interrupted unit is repeated.

@@ -554,6 +554,17 @@ public partial class WorkspaceWindow
         if(bytes>=1_000_000)return $"{bytes/1_000_000d:0.##} MB";
         return $"{bytes/1000d:0.##} KB";
     }
+    private async void BackupReminder()
+    {
+        try
+        {
+            var last=await Task.Run(()=>_auth!.LastBackupUtc(_session!));
+            if(_ending)return;
+            if(last is null)Notice("No backup has been made yet. Create one in Settings, Backup & restore.");
+            else if(DateTimeOffset.UtcNow-last.Value>TimeSpan.FromDays(7))Notice("The last backup is older than 7 days. Create a new one in Settings, Backup & restore.");
+        }
+        catch(Exception ex){DiagnosticLog.Fault("backup-reminder",ex);}
+    }
     private async void Backup()
     {
         if(Live&&CanEdit)
@@ -572,14 +583,23 @@ public partial class WorkspaceWindow
             catch(UnauthorizedAccessException){ReturnToLogin(this,new RoutedEventArgs());return;}
             catch{Add(Card(Stack(Heading("Database storage"),Note("Storage information unavailable. Reopen this page to retry."))));}
         }
-        Add(Card(Stack(Heading("Encrypted local backup"),Gap(),
+        DateTimeOffset? lastBackup=null;var lastKnown=false;
+        if(Live&&CanEdit)
+        {
+            try{lastBackup=await Task.Run(()=>_auth!.LastBackupUtc(_session!));lastKnown=true;}
+            catch(UnauthorizedAccessException){ReturnToLogin(this,new RoutedEventArgs());return;}
+            catch(Exception ex){DiagnosticLog.Fault("last-backup",ex);}
+            if(_ending||_page!="Settings"||_settingsSection!="Backup & restore")return;
+        }
+        var lastText=!lastKnown?"Last backup: unavailable.":lastBackup is null?"Last backup: none yet. Create one now.":"Last backup: "+lastBackup.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm",System.Globalization.CultureInfo.InvariantCulture)+(DateTimeOffset.UtcNow-lastBackup.Value>TimeSpan.FromDays(7)?". It is older than 7 days, create a new one.":".");
+        Add(Card(Stack(Heading("Encrypted local backup"),Gap(),Note(lastText),Gap(),
             Note("Creates a verified copy of the encrypted database and its protected key envelope. This backup is recoverable only under the original Windows identity. Store it securely and test recovery before production."),Gap(),
             Button("Create encrypted backup",Live?async ()=> {
                 if(_modalOpen)return;
                 var dialog=new Microsoft.Win32.SaveFileDialog{Filter="Encrypted review backup (*.zip)|*.zip",FileName="ARSL-backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip",AddExtension=true,OverwritePrompt=true};
                 if(dialog.ShowDialog(this)!=true)return;
                 var busy=NoToast;
-                try{_modalOpen=true;busy=BusyToast("Creating encrypted backup…");FooterStatus.Text="Creating encrypted backup…";await Task.Run(()=>_auth!.CreateHardwareReviewBackup(_session!,dialog.FileName));busy.Close();Notice("Encrypted backup created and verified.");}
+                try{_modalOpen=true;busy=BusyToast("Creating encrypted backup…");FooterStatus.Text="Creating encrypted backup…";await Task.Run(()=>_auth!.CreateHardwareReviewBackup(_session!,dialog.FileName));busy.Close();Notice("Encrypted backup created and verified (identical copy checked).");}
                 catch(UnauthorizedAccessException){ReturnToLogin(this,new RoutedEventArgs());}
                 catch{Notice("Backup failed. Choose a new destination and ensure the database is not in use.");}
                 finally{busy.Close();_modalOpen=false;}
@@ -596,11 +616,12 @@ public partial class WorkspaceWindow
                     FooterStatus.Text="Creating portable encrypted backup…";
                     var making=BusyToast("Creating portable encrypted backup…");
                     try{await Task.Run(()=>_auth!.CreatePortableBackup(_session!,target.FileName,key.KeyText));}finally{making.Close();}
-                    ThemedDialog.Info(this,"Portable backup saved","Keep the recovery key separate from the backup. Test on a replacement Windows profile before relying on it.");
+                    ThemedDialog.Info(this,"Portable backup saved and verified","The copy was checked against the database. Keep the recovery key separate from the backup. Without the key the backup cannot be opened. Keep the backup on another drive, not on the same disk.");
                 }
                 catch(Exception ex){DiagnosticLog.Fault("portable-backup",ex);ThemedDialog.Info(this,"Backup not saved","Choose a new writable destination and finish any active assessment.");}
                 finally{_modalOpen=false;}
-            }:null,true),Gap(),Note("Portable restore: close the application and use the documented restore command on a new Windows profile. Existing data is never overwritten."))));
+            }:null,true),Gap(),Note("Restore and moving to another computer: use the portable backup. Install the software on the new computer, open it, and on the sign in screen choose Restore from backup. It is offered only while no administrator exists, so existing data is never overwritten."),Gap(),
+            Button("Restore on this computer",()=>ThemedDialog.Info(this,"Restore on this computer","Restore needs an empty profile. Close the application, run Reset_Login_Data.bat (it moves the current data aside and deletes nothing), open the application and choose Restore from backup on the sign in screen. Use the recovery key of the portable backup."),false))));
     }
     private void About()
     {
