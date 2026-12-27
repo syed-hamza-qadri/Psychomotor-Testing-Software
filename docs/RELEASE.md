@@ -34,4 +34,4 @@ The package check stops the release when the program, `sqlcipher.dll`, `libcrypt
 ## Not done
 
 * Code signing (needs a paid certificate). Without it Windows SmartScreen may say unknown publisher when the setup or the program starts. The user can choose More info, then Run anyway.
-* The wording on the screens still says test credentials, fictional data and staging storage, and the data folder is still `AuthStaging-v1`. Both are unchanged until go live.
+* The data folder is still named `AuthStaging-v1`. Renaming it would hide the data of existing installations. The screens and reports carry no test or development wording in a Release build.
