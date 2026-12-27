@@ -57,7 +57,7 @@ dotnet run --project .\tests\ReportPdfSelfTest
 
 ## Debug options
 
-Added after `--` on the run command. They exist in Debug builds only. A Release build keeps sign in locked.
+Added after `--` on the run command. The verify options and `--ui-preview` exist in Debug builds only. A Release build opens the encrypted storage and signs in without any option, and `--restore-portable` works in Release too. In Debug, `--auth-staging` is needed to open the storage.
 
 | Option | Purpose |
 | --- | --- |

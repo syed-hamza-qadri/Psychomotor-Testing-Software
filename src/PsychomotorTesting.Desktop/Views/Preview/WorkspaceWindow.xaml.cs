@@ -56,9 +56,6 @@ public partial class WorkspaceWindow : Window
 
     internal WorkspaceWindow(StagingAuthentication? auth,AuthSession? session)
     {
-#if !DEBUG
-        throw new InvalidOperationException("Design preview is available only in Debug builds.");
-#else
         if ((auth is null)!=(session is null)) throw new ArgumentException("Account session is required.");
         _auth=auth; _session=session;
         InitializeComponent();
@@ -70,7 +67,7 @@ public partial class WorkspaceWindow : Window
         if(!Live) _candidates.Add(new("DEMO-001","Sample Candidate","Operations","1990-01-01","Not specified","General",true,
             "Fictional example for UI review.",DateTime.Today.ToString("yyyy-MM-dd")));
         foreach (var item in new[]{("Dashboard","\uE80F"),("Candidates","\uE716"),("Testing","\uE9D9"),
-            ("Results & Reports","\uE9F9"),("Settings","\uE713"),("About","\uE946")})
+            ("Results & reports","\uE9F9"),("Settings","\uE713"),("About","\uE946")})
         {
             var name = item.Item1;
             var content = new StackPanel { Orientation = Orientation.Horizontal };
@@ -99,7 +96,6 @@ public partial class WorkspaceWindow : Window
             Loaded+=async (_,_)=>await LoadLive();
         }
         else Navigate("Dashboard");
-#endif
     }
     private void ConfirmLogout(object sender,RoutedEventArgs e)
     {
@@ -176,7 +172,7 @@ public partial class WorkspaceWindow : Window
             case "Dashboard": Dashboard(); break;
             case "Candidates": Candidates(); break;
             case "Testing": Testing(); break;
-            case "Results & Reports": Results(); break;
+            case "Results & reports": Results(); break;
             case "Settings": Settings(); break;
             case "About": About(); break;
         }

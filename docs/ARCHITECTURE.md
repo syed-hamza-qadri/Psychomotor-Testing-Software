@@ -44,4 +44,4 @@ A full assessment that stops before the last module stays "In progress" in `Asse
 
 * Pure logic sits in Desktop and should move to Core.
 * There are no interfaces between Desktop and Infrastructure, so the data layer is hard to test with fakes.
-* Release builds cannot sign in. Only Debug with `--auth-staging` is a working run today.
+* Release builds open the encrypted storage and sign in (live mode). Debug needs `--auth-staging`. The screens still carry the test wording (staging, fictional data) until go live.

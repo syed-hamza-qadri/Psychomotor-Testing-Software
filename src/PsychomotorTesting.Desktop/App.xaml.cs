@@ -31,7 +31,6 @@ public partial class App : System.Windows.Application
 
         try
         {
-#if DEBUG
             if (Array.Exists(e.Args,arg=>arg=="--restore-portable"))
             {
                 var pick=new Microsoft.Win32.OpenFileDialog{Filter="Portable encrypted backup (*.zip)|*.zip"};
@@ -47,6 +46,7 @@ public partial class App : System.Windows.Application
                 catch(Exception ex){DiagnosticLog.Fault("portable-restore",ex);Views.Preview.ThemedDialog.Info(null,"Restore not completed","Check the recovery key and backup. Restore requires a new application data profile; existing data is not overwritten.");Shutdown(1);}
                 return;
             }
+#if DEBUG
             if (Array.Exists(e.Args,arg=>arg=="--verify-workspace"))
             {
                 try{var result=await Task.Run(WorkspaceVerification.Run);MessageBox.Show(result,"Workspace verification — PASS");Shutdown(0);}
@@ -141,10 +141,12 @@ public partial class App : System.Windows.Application
             // Preserve splash presentation while loading the encrypted store.
             var minimumSplash=Task.Delay(2500);
 
-            // Only an explicit Debug staging route creates persistent test-account storage.
+            // The encrypted account and assessment storage opens in every build. A Debug build opens it only with --auth-staging.
 #if DEBUG
             if (Array.Exists(e.Args, arg => arg == "--auth-staging"))
                 _staging = await Task.Run(StagingAuthentication.Open);
+#else
+            _staging = await Task.Run(StagingAuthentication.Open);
 #endif
             await minimumSplash;
             var login = new MainWindow(_staging);
