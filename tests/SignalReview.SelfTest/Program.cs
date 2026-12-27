@@ -7,10 +7,7 @@ foreach(bool practice in new[]{false,true})
     Check(p.Length==(practice?15:240)&&p.Count(t=>t.Target)==(practice?3:40),"Counts");
     if(!practice)
     {
-        var targetIndices=p.Select((t,i)=>(t,i)).Where(x=>x.t.Target).Select(x=>x.i).ToArray();
-        var gaps=targetIndices.Zip(targetIndices.Skip(1),(a,b)=>b-a).ToArray();
-        Check(p.Length*Plan.Cycle==600&&gaps.All(x=>x>=3),"10 minute test, targets at least 3 intervals apart");
-        Check(Enumerable.Range(0,4).All(q=>targetIndices.Count(i=>i/60==q)==10)&&targetIndices[0]==1&&targetIndices[^1]<=234,"10 targets in each quarter, early first target, none in the last 5 intervals");
+        Check(p.Length*Plan.Cycle==600,"10 minute test");
         Check(p.Length-p.Count(t=>t.Target)==200,"200 non targets");
     }
     Frame? previous=null;
@@ -27,7 +24,6 @@ foreach(bool practice in new[]{false,true})
             previous=f;
         }
     }
-    Check(!Enumerable.Range(0,p.Length-2).Any(i=>p[i].Target&&p[i+1].Target&&p[i+2].Target),"Max target streak");
     var m=Scoring.Calculate(p.Select(t=>new Result(t.Number,t.Target,t.Target?new[]{.45}:Array.Empty<double>(),0)).ToArray());
     Check(m.Hits==(practice?3:40)&&m.Misses==0&&m.FalseAlarmPresses==0&&m.HitRate==100,"Scoring");
 }

@@ -14,7 +14,7 @@ public static class Plan
 {
     public const int Cols=22,Rows=13,DotCount=20;
     public const double Step=.5,Cycle=2.5;
-    public const int Intervals=240;
+    public const int Intervals=240,Targets=40;
     public static readonly Cell[] Cells=(from y in Enumerable.Range(0,Rows) from x in Enumerable.Range(0,Cols) select new Cell(x,y)).ToArray();
     private static readonly Square[] UnitSquares=(from y in Enumerable.Range(0,Rows-1) from x in Enumerable.Range(0,Cols-1) select new Square(new(x,y),new(x+1,y),new(x,y+1),new(x+1,y+1))).ToArray();
     public static bool Valid(HashSet<Cell> dots,Square? target)
@@ -47,26 +47,9 @@ public static class Plan
         }
         else
         {
-            // 40 targets in 240 intervals: 10 in each quarter of 60 intervals, the first one early.
-            // A target is never closer than 3 intervals to the next one, and the last 5 intervals have no target.
-            const int quarter=60,perQuarter=10,minGap=3,tail=5;
-            var picked=new List<int>();
-            for(int q=0;q<n/quarter;q++)
-            {
-                int low=q*quarter,high=low+quarter-1-(q==n/quarter-1?tail:0);
-                while(true)
-                {
-                    var set=new List<int>();
-                    int from=low;
-                    if(q==0){set.Add(1);from=1+minGap;}
-                    int need=perQuarter-set.Count,range=high-from+1-(need-1)*(minGap-1);
-                    var pool2=Enumerable.Range(0,range).ToArray();rng.Shuffle(pool2.AsSpan());
-                    var chosen=pool2.Take(need).Order().ToArray();
-                    for(int k=0;k<need;k++)set.Add(from+chosen[k]+k*(minGap-1));
-                    if(picked.Count>0&&set[0]-picked[^1]<minGap)continue;
-                    picked.AddRange(set);break;
-                }
-            }
+            // 40 targets at random positions among the 240 intervals. There is no fixed gap and no quota per part of the test.
+            var picked=Enumerable.Range(0,n).ToArray();rng.Shuffle(picked.AsSpan());
+            picked=picked.Take(Targets).ToArray();
             foreach(int position in picked)order[position]=true;
         }
         var dots=new HashSet<Cell>();

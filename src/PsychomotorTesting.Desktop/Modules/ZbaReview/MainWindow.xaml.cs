@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         return ReviewModuleResult.Create("ZBA",done,$"Median time deviation {mdt:0.000} s; median position deviation {mdd:0.0} units",new{
             version="zba-review-v9",resumed,resumedAtTrial=resumed?resumedAt+1:0,seed,practicePlan,scoredPlan,practice=practiceResults,test=testResults,
             metrics=new{medianTimeS=mdt,medianPosition=mdd,summary.TimeValid,summary.DirectionValid,summary.TimeMissing,summary.DirectionMissing,summary.Early,summary.OnTime,summary.Late,summary.MeanSignedTimeErrorS,summary.MedianSignedTimeErrorS,
-                timeTrials=Limits.ScoredTrials,directionTrials=Limits.PhaseTrials,timingGraceSeconds=Limits.TimingGraceSeconds,positionSeconds=Limits.PositionSeconds},completed=done
+                timeTrials=Limits.ScoredTrials,directionTrials=Limits.PhaseTrials,timeDeadlineSeconds=Limits.TimeDeadlineSeconds,positionSeconds=Limits.PositionSeconds},completed=done
         });
     }
     private enum Stage { Menu, Instructions, Ready, Visible, Timing, Position, Feedback, Gap, Paused, Results }
@@ -93,6 +93,7 @@ public partial class MainWindow : Window
     private bool practice,full,hardware;
     private long epoch,phaseStart,lastTick,markerPressTick;
     private double? responseTime,responsePos;
+    private int visiblePresses;
     private double pointer;
     private Button? feedbackNext;
     private TextBlock heading=null!, instruction=null!, secondary=null!;
@@ -174,7 +175,7 @@ public partial class MainWindow : Window
     }
     private void Ready()
     {
-        state=Stage.Ready;phaseStart=Stopwatch.GetTimestamp();responseTime=null;responsePos=null;pointer=0;moving.Clear();
+        state=Stage.Ready;phaseStart=Stopwatch.GetTimestamp();responseTime=null;responsePos=null;visiblePresses=0;pointer=0;moving.Clear();
         heading.Text=practice?$"Time-Movement Anticipation  ·  Practice {index+1} of {plan.Count}":"Time-Movement Anticipation";
         instruction.Text=practice?"Get ready":"";secondary.Text="";field.Children.Clear();Focus();
     }
@@ -196,7 +197,7 @@ public partial class MainWindow : Window
             double t=Elapsed(epoch,now);
             if(state==Stage.Visible&&t>=Current.HideSeconds){state=Stage.Timing;instruction.Text=practice?"Press GREEN when you estimate the crossing":"";secondary.Text="";}
             Draw(t);
-            if(state==Stage.Timing&&t>=Current.CrossingSeconds+Limits.TimingGraceSeconds){if(Current.TimingOnly)FinishTrial(now);else BeginPosition(now);}
+            if(state==Stage.Timing&&t>=Current.HideSeconds+Limits.TimeDeadlineSeconds)FinishTrial(now);
         }
         else if(state==Stage.Position)
         {
@@ -221,10 +222,11 @@ public partial class MainWindow : Window
         if(state==Stage.Instructions&&name=="GREEN"){NextInstruction();return;}
         if(state==Stage.Feedback&&(name=="AUDIOLOW"||name=="GREEN")){Advance();return;}
         if(state==Stage.Paused&&name=="GREEN"){greenArmed=true;return;}
+        if(state==Stage.Visible&&name=="GREEN")visiblePresses++;
         if(state==Stage.Timing && name=="GREEN")
         {
             double t=Elapsed(epoch,tick);
-            if(t>=Current.HideSeconds && t<=Current.CrossingSeconds+Limits.TimingGraceSeconds){responseTime=t;if(Current.TimingOnly)FinishTrial(Stopwatch.GetTimestamp());else BeginPosition(Stopwatch.GetTimestamp());}
+            if(t>=Current.HideSeconds && t<=Current.HideSeconds+Limits.TimeDeadlineSeconds){responseTime=t;if(Current.TimingOnly)FinishTrial(Stopwatch.GetTimestamp());else BeginPosition(Stopwatch.GetTimestamp());}
         }
         else if(state==Stage.Position&&tick>=phaseStart)
         {
@@ -309,7 +311,7 @@ public partial class MainWindow : Window
     }
     private void FinishTrial(long now)
     {
-        var result=Plan.Score(Current,responseTime,responsePos);
+        var result=Plan.Score(Current,responseTime,responsePos,visiblePresses);
         (practice?practiceResults:testResults).Add(result);
         if(!practice)SaveProgress();
         phaseStart=now;state=practice?Stage.Feedback:Stage.Gap;

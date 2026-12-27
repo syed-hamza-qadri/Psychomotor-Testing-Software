@@ -145,6 +145,7 @@ internal static class ReportPdfWriter
         Line("Candidate ID: "+report.CandidateId+"   |   Session: "+report.Session,14,false,Muted);
         Line("Date: "+report.Date+"   |   "+report.Mode+"   |   "+report.Status,14,false,Muted);
         Line("Current norm group: "+report.Norm,14,false,Muted);
+        Line("Scoring version: "+PsychomotorTesting.Core.Scoring.ScoringSpec.Version,14,false,Muted);
         if(!string.IsNullOrWhiteSpace(report.Reason))Line("Interruption: "+report.Reason,14,false,Warning);
         y+=13;
         foreach(var section in report.Sections)Section(section);

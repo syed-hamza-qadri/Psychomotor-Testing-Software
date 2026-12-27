@@ -34,7 +34,6 @@ public partial class WorkspaceWindow
                         Metric("Correct responses","Correct");Metric("Accuracy","Accuracy","%");Metric("Correct matches","Hits");Metric("Correct rejections","CorrectRejections");
                         Metric("Incorrect rejections","IncorrectRejections");Metric("False alarms","FalseAlarms");Metric("Omissions","Omitted");
                         Metric("Working time","WorkingMinutes"," min");Metric("Mean response time","MeanSeconds"," s");
-                        if(item.Completed&&Value(m,"Grade")!="—")grade=Value(m,"Grade");
                     }
                     break;
                 case "DT":
@@ -47,7 +46,6 @@ public partial class WorkspaceWindow
                     Metric("Targets detected","Hits");Metric("Targets presented","Targets");Metric("Missed targets","Misses");Metric("False alarm intervals","FalseAlarmTrials");Metric("Hit rate","HitRate","%");Metric("False alarm rate","FalseAlarmRate","%");
                     Metric("Extra presses on non target intervals","FalseAlarmPresses");Metric("Extra presses on target intervals","ExtraTargetPresses");
                     Metric("Mean first hit response time","MeanHitSeconds"," s");Metric("Median first hit response time","MedianHitSeconds"," s");
-                    if(ReportScoring.SignalDPrime(item) is double dPrime)lines.Add("Detection sensitivity (d prime): "+dPrime.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture));
                     if(Property(data,"scored").ValueKind==JsonValueKind.Null)lines.Insert(0,"Practice metrics only.");
                     break;
                 case "2HAND":
@@ -80,7 +78,7 @@ public partial class WorkspaceWindow
             if(r==null)return new ReportSection(module.Name,"No results recorded",s.Modules.Split(", ").Contains(module.Code)?"Not measured":"Not included",[]);
             var d=Describe(r);
             var lines=d.Detail.Split('\n',StringSplitOptions.RemoveEmptyEntries).ToList();
-            if(d.Grade!="—"&&s.Mode=="Full assessment")lines.Add((module.Code=="COG"?"Pilot raw grade (not the EL-PILOT-2.0 grade): ":"Grade: ")+d.Grade);
+            if(d.Grade!="—"&&s.Mode=="Full assessment")lines.Add("Grade: "+d.Grade);
             if(!demo)lines.AddRange(ReportScoring.ModuleLines(module.Code,r,scoring));
             if(!demo&&ElapsedLine(r) is string elapsed)lines.Add(elapsed);
             if(lines.Count==0)lines.Add("No additional metrics recorded.");
@@ -88,9 +86,7 @@ public partial class WorkspaceWindow
         }).ToArray();
         var combined=demo?ReportScoring.Example():ReportScoring.Combined(scoring);
         var withCombined=sections.Append(combined).ToArray();
-        string interpretation="Results are descriptive and provisional. No approved overall grade or occupational norms are installed. Console and display timing have not been physically calibrated. Do not use this report for fitness or employment decisions.";
-        if(!demo&&combined.Summary.Contains("Grade ")&&combined.Summary!="Grade withheld")
-            interpretation=interpretation.Replace("No approved overall grade or occupational norms are installed.","The grades use the approved reference profile installed on this computer. They are not a fitness determination.");
+        string interpretation="Results are descriptive and provisional. Scores follow the Endura Logics scoring specification v1.3 (EL-PILOT-3.0), which is direct scoring without reference data. Console and display timing have not been physically calibrated. Do not use this report for fitness or employment decisions.";
         return new(demo?"Allied Rental Services Limited":_organization,s.Candidate,s.CandidateId,s.Id,s.Date,s.Mode,norm,s.Status,s.Reason,
             demo?"FICTIONAL SAMPLE — NOT A REAL ASSESSMENT":s.Mode=="Practice"?"PRACTICE ONLY — NOT A VALIDATED ASSESSMENT":"DEVELOPMENT REVIEW — NOT A VALIDATED FITNESS REPORT",
             interpretation,withCombined,demo,System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");

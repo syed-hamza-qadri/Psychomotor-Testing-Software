@@ -7,7 +7,7 @@ using PsychomotorTesting.Infrastructure.Authentication;
 namespace PsychomotorTesting.Desktop.Views.Preview;
 
 // Reads the saved module results and builds the scores and grades of the Scoring and Grading
-// Developer Specification v1.1 (EL-PILOT-2.0). The maths is in PsychomotorTesting.Core.Scoring.
+// Developer Specification v1.3 (EL-PILOT-3.0). The maths is in PsychomotorTesting.Core.Scoring.
 internal static class ReportScoring
 {
     private static readonly CultureInfo Inv=CultureInfo.InvariantCulture;
@@ -32,24 +32,31 @@ internal static class ReportScoring
 
     // ---- measures read from the saved results ----
 
-    internal static DtMeasures? DtOf(AssessmentModuleSummary? item)
+    internal sealed record DtFacts(DtMeasures Scores,int[] OnTime,int[] Delayed,int[] Incorrect,int[] Missed,int[] Extra);
+
+    internal static DtFacts? DtOf(AssessmentModuleSummary? item)
     {
         if(item is null||!item.Completed)return null;
         var phases=Prop(Prop(Record(item),"scoredResults"),"Phases");
         if(phases.ValueKind!=JsonValueKind.Array)return null;
-        double?[] accuracy=new double?[3];
+        double?[] score=new double?[3];
+        int[][] counts=[new int[3],new int[3],new int[3],new int[3],new int[3]];
         string[] names=["Normal","Stress","Recovery"];
         foreach(var p in phases.EnumerateArray())
         {
             var name=Prop(p,"Phase");
             int index=name.ValueKind==JsonValueKind.String?Array.IndexOf(names,name.GetString()):-1;
-            if(index<0||Num(p,"Correct") is not double c||Num(p,"Total") is not double t)return null;
-            accuracy[index]=DtScoring.PhaseAccuracy((int)c,(int)t);
+            if(index<0||Num(p,"Correct") is not double c||Num(p,"Total") is not double t||t!=DtScoring.CuesPerPhase)return null;
+            score[index]=DtScoring.PhaseScore((int)c,(int)t);
+            counts[0][index]=(int)c;counts[1][index]=(int)(Num(p,"Delayed")??0);counts[2][index]=(int)(Num(p,"Incorrect")??0);
+            counts[3][index]=(int)(Num(p,"Missed")??0);counts[4][index]=(int)(Num(p,"ExtraPresses")??0);
         }
-        return accuracy.All(x=>x is not null)?new DtMeasures(accuracy[0]!.Value,accuracy[1]!.Value,accuracy[2]!.Value):null;
+        return score.All(x=>x is not null)?new DtFacts(new DtMeasures(score[0]!.Value,score[1]!.Value,score[2]!.Value),counts[0],counts[1],counts[2],counts[3],counts[4]):null;
     }
 
-    internal static double? SignalDPrime(AssessmentModuleSummary? item)
+    internal sealed record SignalFacts(double Score,int Hits,int FalseAlarmIntervals,int Misses,int ExtraPresses);
+
+    internal static SignalFacts? SignalOf(AssessmentModuleSummary? item)
     {
         if(item is null||!item.Completed)return null;
         var data=Record(item);
@@ -57,19 +64,16 @@ internal static class ReportScoring
         var m=Prop(data,"metrics");
         if(Num(m,"Targets") is not double targets||Num(m,"Distractors") is not double others||
            Num(m,"Hits") is not double hits||Num(m,"FalseAlarmTrials") is not double alarms)return null;
-        // A record of the earlier 20 minute test (440 non targets) keeps its own denominator and is not graded with the new norms.
         if(targets!=SignalScoring.Targets||others!=SignalScoring.NonTargets)return null;
-        return SignalScoring.DPrime((int)hits,(int)targets,(int)alarms,(int)others);
+        if(SignalScoring.Score((int)hits,(int)alarms) is not double score)return null;
+        return new SignalFacts(score,(int)hits,(int)alarms,(int)(Num(m,"Misses")??targets-hits),(int)((Num(m,"FalseAlarmPresses")??0)+(Num(m,"ExtraTargetPresses")??0)));
     }
 
     internal static TwoHandResult? TwoHandOf(AssessmentModuleSummary? item)
     {
         if(item is null||!item.Completed)return null;
-        var data=Record(item);
-        var runs=Prop(data,"Runs");
+        var runs=Prop(Record(item),"Runs");
         if(runs.ValueKind!=JsonValueKind.Array)return null;
-        double cap=Num(data,"capSeconds")??0;
-        if(cap<=0)return null;
         var byRun=new SortedDictionary<int,TwoHandRun>();
         foreach(var r in runs.EnumerateArray())
         {
@@ -77,42 +81,30 @@ internal static class ReportScoring
             var status=Prop(r,"Status");
             if(status.ValueKind!=JsonValueKind.String||status.GetString() is not ("Completed" or "TimedOut"))continue;
             if(Num(r,"Run") is not double run||Num(r,"TotalSeconds") is not double seconds||Num(r,"ErrorDurationPct") is not double error)continue;
-            byRun[(int)run]=new TwoHandRun((int)run,seconds,error,status.GetString()=="TimedOut");
+            byRun[(int)run]=new TwoHandRun((int)run,seconds,error,status.GetString()=="TimedOut",(int)(Num(r,"Excursions")??0));
         }
-        return TwoHandScoring.Evaluate(byRun.Values.ToList(),cap);
+        return TwoHandScoring.Evaluate(byRun.Values.ToList());
     }
 
-    internal sealed record ZbaRows(int Trials,int TimingOnlyTrials,List<double> TimeErrors,List<double> PositionErrors,double TimingGrace,double PositionSeconds);
+    internal sealed record ZbaFacts(ZbaResult Result,int Trials);
 
-    internal static ZbaRows? ZbaRowsOf(AssessmentModuleSummary? item)
+    internal static ZbaFacts? ZbaOf(AssessmentModuleSummary? item)
     {
         if(item is null||!item.Completed)return null;
-        var data=Record(item);
-        var rows=Prop(data,"test");
+        var rows=Prop(Record(item),"test");
         if(rows.ValueKind!=JsonValueKind.Array)return null;
-        var times=new List<double>();var positions=new List<double>();int count=0,timingOnly=0;
+        var trials=new List<ZbaTrial>();
         foreach(var r in rows.EnumerateArray())
         {
-            count++;
+            if(Num(r,"HiddenS") is not double hidden||Num(r,"LineLength") is not double line)return null;
             bool only=Prop(r,"TimingOnly").ValueKind==JsonValueKind.True;
-            if(only)timingOnly++;
-            if(Num(r,"TimeErrorS") is double t)times.Add(t);
-            if(!only&&Num(r,"PositionError") is double p)positions.Add(p);
+            double? time=Num(r,"ResponseTimeS") is double rt&&Num(r,"HideTimeS") is double ht?rt-ht:null;
+            trials.Add(new ZbaTrial(only,hidden,line,time,only?null:Num(r,"PositionError")));
         }
-        var m=Prop(data,"metrics");
-        return new ZbaRows(count,timingOnly,times,positions,Num(m,"timingGraceSeconds")??6,Num(m,"positionSeconds")??15);
+        return ZbaScoring.Evaluate(trials) is { } result?new ZbaFacts(result,trials.Count):null;
     }
 
-    internal static ZbaMeasures? ZbaOf(AssessmentModuleSummary? item)
-    {
-        var z=ZbaRowsOf(item);
-        // 48 scored trials: 24 with time only and 24 with time and position. Records of the earlier form are not graded.
-        if(z is null||z.Trials!=ZbaScoring.Trials||z.TimingOnlyTrials!=ZbaScoring.DirectionTrials)return null;
-        return new ZbaMeasures(ZbaScoring.Median(z.TimeErrors.Select(Math.Abs).ToList()),z.TimeErrors.Count,
-            ZbaScoring.Median(z.PositionErrors.Select(Math.Abs).ToList()),z.PositionErrors.Count);
-    }
-
-    internal sealed record CogFacts(int Hits,int CorrectRejections,int Omitted,int Restarted,double? MeanSeconds,double WorkingMinutes,double Accuracy);
+    internal sealed record CogFacts(double Score,int Hits,int CorrectRejections,int Omitted,int Restarted,double? MeanSeconds,double WorkingMinutes,double Accuracy);
 
     internal static CogFacts? CogOf(AssessmentModuleSummary? item)
     {
@@ -120,11 +112,11 @@ internal static class ReportScoring
         var data=Record(item);
         var m=Prop(data,"metrics");
         if(Num(m,"Completed")!=CogScoring.Items||Num(m,"Hits") is not double hits||Num(m,"CorrectRejections") is not double cr)return null;
-        if(CogScoring.Accuracy((int)hits,(int)cr) is not double accuracy)return null;
+        if(CogScoring.Score((int)hits,(int)cr) is not double score||CogScoring.Accuracy((int)hits,(int)cr) is not double accuracy)return null;
         int restarted=0;
         var scored=Prop(data,"scored");
         if(scored.ValueKind==JsonValueKind.Array)foreach(var r in scored.EnumerateArray())if(Num(r,"Restarts")>0)restarted++;
-        return new CogFacts((int)hits,(int)cr,(int)(Num(m,"Omitted")??0),restarted,Num(m,"MeanSeconds"),Num(m,"WorkingMinutes")??0,accuracy);
+        return new CogFacts(score,(int)hits,(int)cr,(int)(Num(m,"Omitted")??0),restarted,Num(m,"MeanSeconds"),Num(m,"WorkingMinutes")??0,accuracy);
     }
 
     internal static string InputMode(IReadOnlyList<AssessmentModuleSummary> outcomes)
@@ -151,13 +143,14 @@ internal static class ReportScoring
     {
         internal bool Applicable;
         internal string Mode="";
+        internal string Input="";
         internal AssessmentMeasures Measures=new(null,null,null,null,null);
         internal List<string> Missing=new();
-        internal ReferenceData? Reference;
-        internal string Note="";
         internal AssessmentScore? Score;
+        internal DtFacts? Dt;
+        internal SignalFacts? Signal;
         internal TwoHandResult? Hand;
-        internal ZbaRows? Zba;
+        internal ZbaFacts? Zba;
         internal CogFacts? Cog;
     }
 
@@ -166,21 +159,19 @@ internal static class ReportScoring
         var run=new Run{Mode=mode,Applicable=mode=="Full assessment"};
         if(!run.Applicable)return run;
         AssessmentModuleSummary? Find(string code)=>outcomes.FirstOrDefault(x=>x.Code==code);
-        var dt=DtOf(Find("DT"));
-        double? dPrime=SignalDPrime(Find("SIGNAL"));
+        run.Input=InputMode(outcomes);
+        run.Dt=DtOf(Find("DT"));
+        run.Signal=SignalOf(Find("SIGNAL"));
         run.Hand=TwoHandOf(Find("2HAND"));
-        var zba=ZbaOf(Find("ZBA"));
-        run.Zba=ZbaRowsOf(Find("ZBA"));
+        run.Zba=ZbaOf(Find("ZBA"));
         run.Cog=CogOf(Find("COG"));
-        run.Measures=new AssessmentMeasures(dt,dPrime,run.Hand is null?null:new TwoHandMeasures(run.Hand.MeanSeconds,run.Hand.MeanErrorPercent),zba,run.Cog?.Accuracy);
-        if(dt is null)run.Missing.Add("Determination Test phases");
-        if(dPrime is null)run.Missing.Add("Signal Detection (240 intervals)");
+        run.Measures=new AssessmentMeasures(run.Dt?.Scores,run.Signal?.Score,run.Hand,run.Zba?.Result,run.Cog?.Score);
+        if(run.Dt is null)run.Missing.Add("Determination Test phases (135 cues each)");
+        if(run.Signal is null)run.Missing.Add("Signal Detection (240 intervals, 40 targets)");
         if(run.Hand is null)run.Missing.Add("ten Two Hand runs");
-        if(zba is null)run.Missing.Add("Time and Movement Anticipation (48 trials in two phases)");
+        if(run.Zba is null)run.Missing.Add("Time and Movement Anticipation (48 trials in two phases)");
         if(run.Cog is null)run.Missing.Add("200 Cognitrone items");
-        var reference=ReferenceDataFile.Load(InputMode(outcomes),out var note);
-        run.Reference=reference;run.Note=note;
-        if(reference is not null)run.Score=AssessmentScoring.Score(reference,run.Measures);
+        run.Score=AssessmentScoring.Score(run.Measures);
         return run;
     }
 
@@ -198,35 +189,42 @@ internal static class ReportScoring
         switch(code)
         {
             case "DT":
-                if(run.Measures.Dt is { } dt)
+                if(run.Dt is { } dt)
                 {
-                    lines.Add("On time accuracy: Normal "+F2(dt.Normal)+" %, Stress "+F2(dt.Stress)+" %, Recovery "+F2(dt.Recovery)+" %.");
+                    string[] names=["Normal","Stress","Recovery"];
+                    for(int i=0;i<3;i++)lines.Add(names[i]+": on time correct "+dt.OnTime[i]+" of "+DtScoring.CuesPerPhase+", delayed "+dt.Delayed[i]+", incorrect "+dt.Incorrect[i]+", missed "+dt.Missed[i]+", extra presses "+dt.Extra[i]+".");
+                }
+                break;
+            case "SIGNAL":
+                if(run.Signal is { } sg)
+                {
+                    lines.Add("Hits (H): "+sg.Hits+" of "+SignalScoring.Targets+". False alarm intervals (F): "+sg.FalseAlarmIntervals+" of "+SignalScoring.NonTargets+". Misses: "+sg.Misses+". Extra presses: "+sg.ExtraPresses+".");
+                    lines.Add("Hit rate: "+F2(100.0*sg.Hits/SignalScoring.Targets)+" %. False alarm rate: "+F2(100.0*sg.FalseAlarmIntervals/SignalScoring.NonTargets)+" %.");
                 }
                 break;
             case "2HAND":
                 if(run.Hand is { } h)
                 {
-                    lines.Add("Mean adjusted duration: "+F2(h.MeanSeconds)+" s. Mean error duration: "+F2(h.MeanErrorPercent)+" %.");
-                    lines.Add("Timeouts: "+h.Timeouts+" of 10 runs, counted as the time limit and 100 % error.");
-                    lines.Add("Trainability: duration "+F2(h.TrainabilityTimePercent)+" % and error "+F2(h.TrainabilityErrorPoints)+" percentage points, from run 1 to run 10.");
+                    lines.Add("Timeouts: "+h.Timeouts+" of 10 runs. A timed out run scores 0 and keeps its measured time and error.");
+                    var t=h.Trainability;
+                    lines.Add("Trainability (not scored), run 1 and run 10: "+(t.DurationPercent is double d?"duration improvement "+F2(d)+" %":"duration improvement not reported because a run did not reach the end")+"; error change "+F2(t.ErrorPoints)+" percentage points; mistakes "+t.FirstMistakes+" and "+t.LastMistakes+"; run 1 "+(t.FirstCompleted?"completed":"timed out")+", run 10 "+(t.LastCompleted?"completed":"timed out")+".");
                 }
                 break;
             case "ZBA":
                 if(run.Zba is { } z)
                 {
-                    int timeMissing=z.Trials-z.TimeErrors.Count,directionMissing=ZbaScoring.DirectionTrials-z.PositionErrors.Count;
-                    lines.Add("Valid responses: time "+z.TimeErrors.Count+" of "+z.Trials+", position "+z.PositionErrors.Count+" of "+ZbaScoring.DirectionTrials+". Missing: time "+timeMissing+", position "+directionMissing+".");
-                    lines.Add("Deadlines: "+F2(z.TimingGrace)+" s after the crossing time for the time response and "+F2(z.PositionSeconds)+" s for confirming the position.");
-                    int early=z.TimeErrors.Count(x=>x<0),late=z.TimeErrors.Count(x=>x>0);
-                    lines.Add("Early responses: "+early+". Late responses: "+late+". On time: "+(z.TimeErrors.Count-early-late)+".");
-                    if(z.TimeErrors.Count>0)lines.Add("Signed timing bias (mean of response time minus crossing time): "+F2(z.TimeErrors.Average())+" s.");
+                    var r=z.Result;
+                    lines.Add("Missing responses: time "+r.TimeMissing+" of "+z.Trials+", position "+r.PositionMissing+" of "+ZbaScoring.PhaseTrials+". Deadlines: 60 s after the dot disappears for the time, 60 s after the marker appears for the position.");
+                    lines.Add("Early responses: "+r.Early+". Late responses: "+r.Late+".");
+                    if(r.MedianTimeError is double mt)lines.Add("Median absolute time error: "+F2(mt)+" s. Signed time bias: "+F2(r.TimeBias??0)+" s.");
+                    if(r.MedianPositionError is double mp)lines.Add("Median absolute position error: "+F2(mp)+" units.");
                 }
                 break;
             case "COG":
                 if(run.Cog is { } c)
                 {
-                    lines.Add("Correct matches: "+c.Hits+"/"+CogScoring.MatchItems+" ("+F2(100.0*c.Hits/CogScoring.MatchItems)+" %). Correct rejections: "+c.CorrectRejections+"/"+CogScoring.NonMatchItems+" ("+F2(100.0*c.CorrectRejections/CogScoring.NonMatchItems)+" %).");
-                    lines.Add("Errors: "+(CogScoring.Items-c.Hits-c.CorrectRejections-c.Omitted)+". Omissions: "+c.Omitted+".");
+                    lines.Add("Correct matches: "+c.Hits+"/"+CogScoring.MatchItems+" ("+F2(100.0*c.Hits/CogScoring.MatchItems)+" %). Correct rejections: "+c.CorrectRejections+"/"+CogScoring.NonMatchItems+" ("+F2(100.0*c.CorrectRejections/CogScoring.NonMatchItems)+" %). Raw accuracy: "+F2(c.Accuracy)+" %.");
+                    lines.Add("Errors: "+(CogScoring.Items-c.Hits-c.CorrectRejections-c.Omitted)+". Omissions: "+c.Omitted+". Working time: "+F2(c.WorkingMinutes)+" min.");
                     if(c.MeanSeconds is double mean)
                     {
                         lines.Add("Measured mean decision time: "+F2(mean)+" s.");
@@ -244,7 +242,7 @@ internal static class ReportScoring
                 foreach(var component in module.Components)lines.Add("Score, "+Line(component.Name,component.Score));
                 lines.Add("Score, "+Line("Final "+module.Name+" module",module.Score));
             }
-            else lines.Add("Grade withheld: this module has no valid result for scoring.");
+            else lines.Add("Grade withheld: this module has no complete valid result for scoring.");
         }
         return lines.ToArray();
     }
@@ -256,20 +254,14 @@ internal static class ReportScoring
     {
         if(!run.Applicable)
             return new("Overall assessment","Not applicable","Full assessment only",["An overall score is calculated only for a completed full assessment."]);
-        if(run.Missing.Count>0)
+        if(run.Missing.Count>0||run.Score?.Overall is null)
             return NotAvailable("Grade withheld",
-                "Missing or invalid: "+string.Join(", ",run.Missing)+".",
+                "Missing, incomplete or invalid: "+string.Join(", ",run.Missing)+".",
                 "Raw results are shown in the module sections. The overall score is never calculated from fewer than five modules.");
-        if(run.Reference is null)
-            return NotAvailable("Grade unavailable: no approved reference profile",run.Note,
-                "Raw results are shown in the module sections. Scoring version "+ScoringSpec.Version+".");
-        var score=run.Score!;
-        if(score.Overall is null)
-            return NotAvailable("Grade withheld","A module score could not be calculated from the reference data.");
-        return Result(score,"Scoring version "+ScoringSpec.Version+" | Norm group "+run.Reference.Profile.NormGroup+" | Reference set "+run.Reference.Profile.Version,false);
+        return Result(run.Score,"Scoring version "+ScoringSpec.Version+" | Input mode "+run.Input,false);
     }
 
-    // The fictional example of the specification: normalised scores 80, 75, 85, 65, 80 give 77.00 percent, grade B.
+    // The fictional example of the specification: module scores 80, 75, 85, 65, 80 give 77.00 percent, grade B.
     internal static ReportSection Example()
     {
         double?[] scores=[80,75,85,65,80];
@@ -279,7 +271,7 @@ internal static class ReportScoring
             var (g,p)=Grades.Lookup(scores[i]!.Value);
             modules[i]=new ModuleScore(AssessmentScoring.ModuleCodes[i],AssessmentScoring.ModuleNames[i],scores[i]!.Value,g,p,[]);
         }
-        return Result(new AssessmentScore(modules,AssessmentScoring.Overall(scores)),"Fictional normalised scores",true);
+        return Result(new AssessmentScore(modules,AssessmentScoring.Overall(scores)),"Fictional module scores",true);
     }
 
     private static ReportSection Result(AssessmentScore score,string source,bool fictional)
@@ -294,66 +286,15 @@ internal static class ReportScoring
             foreach(var component in module.Components)
             {
                 lines.Add("  "+Line(component.Name,component.Score));
-                if(component.Grade is "C" or "C+")review.Add(module.Name+", "+component.Name.ToLowerInvariant());
+                if(component.Grade is "C")review.Add(module.Name+", "+component.Name.ToLowerInvariant());
             }
-            if(module.Grade is "C" or "C+"&&module.Components.Count==0)review.Add(module.Name);
+            if(module.Grade is "C"&&module.Components.Count==0)review.Add(module.Name);
         }
         lines.Add("Equal weight of 20 % for each of the five modules. Overall = average of the five module scores.");
         if(review.Count>0)lines.Add("Areas requiring review: "+string.Join("; ",review)+".");
-        lines.Add("A grade C or C+ marks an area for review. It is not a fitness determination.");
+        lines.Add("A grade C marks an area for review. It is not a fitness determination.");
         lines.Add("The overall score is not percentage correct, an overall percentile or a probability of safety.");
         return new("Overall assessment",F2(Grades.Round2(overall.Score))+" % | Grade "+overall.Grade+" | "+overall.Performance,
             (fictional?"Fictional example | ":"")+source,lines.ToArray());
-    }
-}
-
-// Reference file (see docs\SCORING.md). Nothing is installed with the software.
-internal static class ReferenceDataFile
-{
-    internal static string FilePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "EnduraLogics","ARSL-Psychomotor","ReferenceData","reference_results.json");
-
-    private static string Text(JsonElement e,string key)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
-
-    internal static ReferenceData? Load(string inputMode,out string note)
-    {
-        try
-        {
-            string path=FilePath;
-            if(!File.Exists(path)){note="No approved reference profile is installed.";return null;}
-            if(new FileInfo(path).Length>5_000_000){note="The reference data file is too large.";return null;}
-            using var doc=JsonDocument.Parse(File.ReadAllBytes(path));
-            var root=doc.RootElement;
-            if(root.ValueKind!=JsonValueKind.Object){note="The reference data file is not valid.";return null;}
-            if(!root.TryGetProperty("profile",out var p)||p.ValueKind!=JsonValueKind.Object)
-            {note="The reference data file has no profile. A file for an earlier scoring version cannot be used with "+ScoringSpec.Version+".";return null;}
-            bool approved=p.TryGetProperty("approved",out var a)&&a.ValueKind==JsonValueKind.True;
-            var profile=new ReferenceProfile(Text(p,"version"),Text(p,"normGroup"),Text(p,"occupation"),Text(p,"inputMode"),Text(p,"testForm"),Text(p,"scoringVersion"),approved,Text(p,"approvedBy"));
-            if(!root.TryGetProperty("results",out var results)||results.ValueKind!=JsonValueKind.Object)
-            {note="The reference data file has no results section.";return null;}
-            var map=new Dictionary<ScoreMetric,IReadOnlyList<double>>();
-            foreach(var metric in Enum.GetValues<ScoreMetric>())
-            {
-                if(!results.TryGetProperty(metric.ToString(),out var list)||list.ValueKind!=JsonValueKind.Array)
-                {note="The reference data file is missing "+metric+".";return null;}
-                var values=new List<double>();
-                foreach(var entry in list.EnumerateArray())
-                {
-                    if(entry.ValueKind!=JsonValueKind.Number||!entry.TryGetDouble(out var number))
-                    {note="The reference data file has a value that is not a number in "+metric+".";return null;}
-                    values.Add(number);
-                }
-                map[metric]=values;
-            }
-            var data=ReferenceData.Create(profile,map,inputMode,ScoringSpec.TestForm,out var problem);
-            note=data is null?"Reference data not accepted: "+problem:"";
-            return data;
-        }
-        catch(Exception ex) when (ex is IOException||ex is UnauthorizedAccessException||ex is JsonException)
-        {
-            DiagnosticLog.Fault("reference-data",ex);
-            note="The reference data file could not be read.";
-            return null;
-        }
     }
 }

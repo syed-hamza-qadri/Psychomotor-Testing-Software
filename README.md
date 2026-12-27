@@ -8,7 +8,7 @@ Windows desktop application (WPF, .NET 10) for the five psychomotor modules: DT,
 | --- | --- |
 | `src\PsychomotorTesting.Desktop` | WPF application: sign in, workspace, five modules, console link, reports |
 | `src\PsychomotorTesting.Infrastructure` | Encrypted database, accounts, candidates, assessment records, backup and recovery, native SQLCipher files |
-| `src\PsychomotorTesting.Core` | Scoring maths (percentile and score, d prime, module scores, overall index, grade bands) and joystick direction text. No screen code |
+| `src\PsychomotorTesting.Core` | Scoring maths (direct module scores, overall score, grade bands) and joystick direction text. No screen code |
 | `src\PsychomotorTesting.Application` | Reserved layer, no code yet |
 | `tests` | Nine self test programs for module rules, scoring and the console protocol |
 | `firmware\black_pill_code` | Black Pill console firmware sketch (Arduino IDE with STM32duino) |
@@ -37,7 +37,7 @@ First start: choose Create first administrator. There is no default password. Us
 * `docs\ARCHITECTURE.md` layout and data flow
 * `docs\FIRMWARE.md` board, pins and serial lines
 * `docs\TESTING.md` what the self tests cover
-* `docs\SCORING.md` module measures, scores, grades, reference data and the values that depend on client confirmation
+* `docs\SCORING.md` module scores, grades and the report (scoring version EL-PILOT-3.0, no reference data)
 * `docs\OPERATIONS.md` data folder, backup, restore, interrupted sessions
 * `docs\PROJECT_DECISIONS.md`, `docs\history` decisions and version notes
 

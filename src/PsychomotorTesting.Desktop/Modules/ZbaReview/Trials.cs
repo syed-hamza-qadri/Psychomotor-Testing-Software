@@ -2,8 +2,8 @@ namespace ZbaReview;
 public enum Shape { Straight, Diagonal, Sinusoidal }
 public static class Limits
 {
-    // Seconds allowed after the crossing time for the GREEN press, and for confirming the position.
-    public const double TimingGraceSeconds=60,PositionSeconds=60;
+    // Seconds allowed after the dot disappears for the GREEN press, and after the marker appears for confirming the position.
+    public const double TimeDeadlineSeconds=60,PositionSeconds=60;
     public const int PhaseTrials=24,ScoredTrials=48;
 }
 public record Trial(int Number, Shape Path, int Heading, bool Vertical, int Direction, int SpeedBand, double Travel, double CrossingSeconds, double HideFraction, double Offset, double Drift, double Amplitude, double Phase, bool TimingOnly, double Cycles=0, bool LateBoost=false)
@@ -16,6 +16,9 @@ public record Trial(int Number, Shape Path, int Heading, bool Vertical, int Dire
     // a diagonal stays diagonal and a sine wave keeps repeating.
     public double MarkerLimit=>Vertical?450:260;
     public double LineLimit=>MarkerLimit+10;
+    // Length of the selectable crossing line: the marker moves from -MarkerLimit to +MarkerLimit.
+    public double LineLength=>2*MarkerLimit;
+    public double HiddenSeconds=>CrossingSeconds-HideSeconds;
     public double Across(double fraction)
     {
         double bend=Path==Shape.Sinusoidal?Amplitude*Math.Sin(Phase+2*Math.PI*Cycles*fraction):0;
@@ -25,7 +28,7 @@ public record Trial(int Number, Shape Path, int Heading, bool Vertical, int Dire
     public (double X,double Y) Screen(double fraction)=>ScreenAt(Along(fraction),Across(fraction));
     public (double X,double Y) ScreenAt(double along,double across)=>Vertical?(500+across,300+along):(500+along,300+across);
 }
-public record Result(int Trial,string Path,string Heading,string Axis,int Direction,int SpeedBand,bool TimingOnly,double TrueTimeS,double HideTimeS,double? ResponseTimeS,double? TimeErrorS,double TruePosition,double? ResponsePosition,double? PositionError,string Status,bool LateBoost);
+public record Result(int Trial,string Path,string Heading,string Axis,int Direction,int SpeedBand,bool TimingOnly,double TrueTimeS,double HideTimeS,double? ResponseTimeS,double? TimeErrorS,double TruePosition,double? ResponsePosition,double? PositionError,string Status,bool LateBoost,double HiddenS,double LineLength,int VisiblePresses);
 public record Summary(int TimeValid,int DirectionValid,int TimeMissing,int DirectionMissing,int Early,int OnTime,int Late,double? MeanSignedTimeErrorS,double? MedianSignedTimeErrorS);
 public static class Plan
 {
@@ -141,7 +144,7 @@ public static class Plan
         return new(0,shape,heading,vertical,direction,band,travel,crossing,hide,
             offset,drift,amplitude,phase,timingOnly,cycles);
     }
-    public static Result Score(Trial t,double? time,double? pos)=>new(t.Number,t.Path.ToString(),t.HeadingName,t.Vertical?"Vertical":"Horizontal",t.Direction,t.SpeedBand,t.TimingOnly,t.CrossingSeconds,t.HideSeconds,time,time-t.CrossingSeconds,t.TruePosition,pos,pos-t.TruePosition,time.HasValue&&(t.TimingOnly||pos.HasValue)?"Complete":"Incomplete",t.LateBoost);
+    public static Result Score(Trial t,double? time,double? pos,int visiblePresses=0)=>new(t.Number,t.Path.ToString(),t.HeadingName,t.Vertical?"Vertical":"Horizontal",t.Direction,t.SpeedBand,t.TimingOnly,t.CrossingSeconds,t.HideSeconds,time,time-t.CrossingSeconds,t.TruePosition,pos,pos-t.TruePosition,time.HasValue&&(t.TimingOnly||pos.HasValue)?"Complete":"Incomplete",t.LateBoost,t.HiddenSeconds,t.LineLength,visiblePresses);
     public static double? MedianAbsolute(IEnumerable<double?> values)
     {
         var a=values.Where(x=>x.HasValue).Select(x=>Math.Abs(x!.Value)).Order().ToArray();

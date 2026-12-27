@@ -1,42 +1,26 @@
 # Scoring
 
-Source: client document "Scoring and Grading Developer Specification v1.1" (27 Dec 2026). The scoring version label is `EL-PILOT-2.0`. The maths is in `src\PsychomotorTesting.Core\Scoring`. The report code is `src\PsychomotorTesting.Desktop\Views\Preview\ReportScoring.cs`.
+Source: client document "Scoring and Grading Developer Specification v1.3". The scoring version label is `EL-PILOT-3.0`. Every module is scored directly from its own results. There is no reference data, norm table or import. The maths is in `src\PsychomotorTesting.Core\Scoring`. The report code is `src\PsychomotorTesting.Desktop\Views\Preview\ReportScoring.cs`.
 
-## Module measures
+## Module scores
 
-| Module | Measure |
+| Module | Score |
 | --- | --- |
-| Determination Test | On time correct answers / 135 x 100, separately for the Normal, Stress and Recovery phases. Late, wrong and missing answers get no credit. The module score is the average of the three phase scores |
-| Signal Detection | d prime = z(hit rate) minus z(false alarm rate). Hit rate = (hits + 0.5) / 41. False alarm rate = (false alarm intervals + 0.5) / 201. Forty targets and 200 other intervals. 36 hits and 4 false alarm intervals give 3.23 |
-| Two Hand Coordination | Ten scored runs. Adjusted time T' = T + (cap - T) x E / 100, adjusted error = E. A run that reaches the cap counts as T' = cap and E = 100. Mean adjusted time and mean adjusted error are scored. Trainability (run 1 against run 10, time in percent, error in points) is reported and not graded |
-| Time and Movement Anticipation | Median time error (MDT) over 48 trials and median position error (MDD) over the 24 trials of part 2. A component score is the score of the median x valid responses / trials. A component without a valid response scores 0 |
-| Cognitrone | Accuracy = (hits + correct rejections) / 200 x 100. A speed remark (mean answer time: up to 2 s very quick, up to 3 good, up to 4 normal, up to 5 slightly delayed, up to 6 delayed, above 6 significantly delayed) is shown only when all 200 items were answered, nothing was omitted or restarted, and accuracy is at least 85 percent for both the match and the non match items. It is a remark and not a grade |
+| Determination Test | 405 cues in three phases of 135 (Normal 1.5 s, Stress 1 s, Recovery 1.5 s). Phase score = 100 x on time correct answers / 135. Late, wrong and missing answers get no credit. Module = average of the three phases. 120 of 135 gives 88.89, grade A |
+| Signal Detection | 240 intervals of 2.5 s (10 minutes), 40 targets at random places, 200 non targets. H = target intervals with a hit, F = non target intervals with a false alarm (one per interval). Score = clamp(100 x (H / 40 - F / 200), 0, 100). 36 hits and 4 false alarm intervals give 88, grade A. Extra presses are logged |
+| Two Hand Coordination | Ten scored runs, 180 s limit each, no checkpoints. T = actual time, E = 100 x time outside the path / T. D is interpolated between T = 20 s (100), 30 (90), 45 (80), 60 (70), 90 (60) and 180 (0). A = clamp(100 - 2 E, 0, 100). Run score = square root of D x A. Module = mean of the ten run scores. A timed out run has D = A = run score = 0 and keeps its measured T and E. Example T = 30 s, E = 10 % gives D 90, A 80, run score 84.85. The mean D, mean A and the module are graded separately |
+| Time and Movement Anticipation | Phase 1: 24 time only trials. Phase 2: 24 time and position trials. h = true hidden travel time, r = time from the disappearance to the GREEN press, L = length of the selectable crossing line, x = selected position, x0 = actual crossing position. Time = clamp(100 x (1 - abs(r - h) / h), 0, 100). Direction = clamp(100 x (1 - abs(x - x0) / (0.25 L)), 0, 100). T1, T2 and D2 are the means over exactly 24 trials each, a missing response scores 0. Phase 1 = T1. Phase 2 = (T2 + D2) / 2. Final = (T1 + T2 + 2 x D2) / 4. A true hidden time of 4 s with an estimate of 5 s gives 75. A position error of 5 % of L gives 80. One perfect trial and 23 omissions give 4.17 |
+| Cognitrone | 200 items, 80 matches and 120 non matches. Score = 50 x (M / 80 + R / 120), M = correct matches, R = correct rejections. 76 of 80 and 116 of 120 give 95.83. Answering non match every time gives 50 |
 
-These raw measures are shown in every full assessment report. The combined score needs reference data.
+Deadlines of ZBA: 60 s after the dot disappears for the time response and 60 s after the position marker appears for the position. Presses while the dot is visible are logged and ignored. Without a time response the trial scores 0 for time and, in phase 2, 0 for direction. Without a position response the direction scores 0 and the time score stays. A trial whose h or L is not above 0 is a technical fault and the module has no result.
 
-## From measure to score
+Raw measures shown beside the scores: DT counts per phase and extra presses; Signal H, F, misses, extra presses, hit and false alarm rates; Two Hand timeouts and the trainability of run 1 against run 10 (duration improvement only when both runs reached the end, error change in percentage points, mistakes and completion of both runs); ZBA missing responses, early and late counts, median absolute time and position errors, signed time bias; Cognitrone raw accuracy, category rates, errors, omissions, working time and mean decision time.
 
-Each measure is placed against the reference results of the approved profile. Percentile P = 100 x (reference results worse than the candidate + half of the ties) / N. For duration, error and deviation measures lower is better. P is then turned into a score S by straight lines between these points:
+The Cognitrone speed remark (mean time up to 2 s very quick, up to 3 good, up to 4 normal, up to 5 slightly delayed, up to 6 delayed, above 6 significantly delayed) is shown only when all 200 items were answered, nothing was omitted, no scored exposure was restarted and both categories are at least 85 %. Otherwise the report says it is withheld and why.
 
-| P | 0 | 20 | 35 | 60 | 75 | 90 | 100 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| S | 0 | 60 | 70 | 80 | 85 | 90 | 100 |
+## Overall score
 
-P = 50 gives S = 76.00.
-
-Module scores:
-
-1. Determination: average of the Normal, Stress and Recovery scores.
-2. Signal Detection: score of d prime.
-3. Two Hand: average of the score for mean adjusted time and the score for mean adjusted error.
-4. Time and Movement: average of the MDT component and the MDD component.
-5. Cognitrone: score of accuracy.
-
-Overall index = average of the five module scores, 20 percent each. There is no partial overall: when one module is missing, incomplete or invalid, the overall index is not available.
-
-## Grades
-
-Values are shown with two decimals (half rounds up). The rounded value is used for the grade. Averages use the unrounded values.
+Overall = (DT + Signal + Two Hand + ZBA + Cognitrone) / 5. Unrounded module scores are averaged. Values are shown with two decimals (half rounds up) and the rounded value is used for the grade. When a module is missing, incomplete or invalid there is no overall score and no average of four modules. Module 80, 75, 85, 65, 80 gives 77.00, grade B.
 
 | Score | Grade | Performance |
 | --- | --- | --- |
@@ -47,58 +31,16 @@ Values are shown with two decimals (half rounds up). The rounded value is used f
 | 60 to below 70 | C+ | Below Average |
 | below 60 | C | Poor |
 
-A C grade is marked as an area for review. It is not a fitness decision.
+A component or module with grade C is listed as an area for review. It is not a fitness decision.
 
-## When grades appear
+## Eligibility
 
-Grades appear only when an approved reference profile matches the session on occupation, input mode (console or keyboard), test form, scoring version, and norm group and version. There is no reference data in the software. With no matching approved profile every report shows the raw results and the grades as "Not available". A practice session and a single module run have no grades.
+Practice, pauses and the console pre check are not scored. A unit that was interrupted by a technical fault is not scored. Completed data is kept, the assessment resumes under the recovery rules and the interrupted unit is replaced. Incomplete or invalid modules keep their raw results and their grade and the overall score are withheld. Historical raw results are never changed.
 
-## Installing reference data
+## Report
 
-Only after the client has approved the data. Put a file named `reference_results.json` in this folder on the computer:
-
-`%LOCALAPPDATA%\EnduraLogics\ARSL-Psychomotor\ReferenceData\`
-
-```json
-{
-  "profile": {
-    "version": "reference set 1",
-    "normGroup": "Operators",
-    "occupation": "Heavy equipment operator",
-    "inputMode": "Console",
-    "testForm": "ARSL full assessment",
-    "scoringVersion": "EL-PILOT-2.0",
-    "approved": true,
-    "approvedBy": "Name of the approving person"
-  },
-  "results": {
-    "DtNormal":        [ 88.1, 91.4 ],
-    "DtStress":        [ 80.2, 84.0 ],
-    "DtRecovery":      [ 86.5, 89.9 ],
-    "SignalDPrime":    [ 3.2, 3.9 ],
-    "TwoHandDuration": [ 31.5, 28.2 ],
-    "TwoHandError":    [ 4.2, 3.1 ],
-    "ZbaMdt":          [ 0.71, 0.64 ],
-    "ZbaMdd":          [ 38.0, 41.5 ],
-    "CogAccuracy":     [ 94.5, 96.0 ]
-  }
-}
-```
-
-The example shows two numbers per list to keep it short. Every list needs at least 30 results (a software limit, not from the client document). `inputMode` is `Console` or `Keyboard`. A file with `approved` not true, a different scoring version, test form or input mode, a missing list, a value that is not a number, or too few results is refused and the report says why. A file in the earlier format (without `profile`) is refused.
-
-Do not use the grades for occupational fitness or employment decisions before the client has validated them by occupation, input mode and test version.
-
-## Values that depend on client confirmation
-
-Each is one constant in the code.
-
-| Value | Set to | Document says | Where |
-| --- | --- | --- | --- |
-| Two Hand time limit per run | 300 s | 90 s (the worked example also uses 90 s) | `Modules\TwoHandReview\Core\Tracking.cs`, `Track.Limit` |
-| ZBA timing and position deadlines | 60 s and 60 s | 6 s and 15 s | `Modules\ZbaReview\Trials.cs`, `Limits` |
-| ZBA direction score denominator | 24 | 48 | `Core\Scoring\ModuleScoring.cs`, `ZbaScoring.DirectionTrials` |
+The report shows the grades of the components, modules and overall, the overall percent, the raw measures and timing, the input mode, interruptions and the scoring version. Do not use the grades for occupational fitness or employment decisions before the client has validated them.
 
 ## Check
 
-Run `dotnet run --project .\tests\ScoringSelfTest` and `dotnet run --project .\tests\ReportScoringSelfTest`. They check the specification examples (d prime 3.23, adjusted time 68.80, P = 50 gives 76.00, 77.00 gives B), the grade edges, the Two Hand and ZBA rules, the Cognitrone speed rules, the reference profile checks and the no partial overall rule.
+Run `dotnet run --project .\tests\ScoringSelfTest` and `dotnet run --project .\tests\ReportScoringSelfTest`. They check the acceptance examples (88.89, 88, 84.85, 75, 80, 4.17, 95.83, 50, 77.00 B), the grade edges, the module rules, missing and invalid data, and the reading of saved results.

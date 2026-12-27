@@ -7,13 +7,13 @@ Nine small console programs in `tests`. They link a few source files from Deskto
 | Program | Checks |
 | --- | --- |
 | `DtReview.SelfTest` | DT plan, order and balance over many seeds, saved progress (round trip, rebuilt schedule, repeat of the last stimulus) |
-| `SignalReview.SelfTest` | SIGNAL plan (240 intervals, 40 targets, 10 per quarter) and targets, saved progress |
+| `SignalReview.SelfTest` | SIGNAL plan (240 intervals, 40 targets at random places) and targets, saved progress |
 | `TwoHandReview.SelfTest` | 2HAND track and run maths, saved runs |
 | `ZbaReview.SelfTest` | ZBA trial plan (two parts, three shapes, limits) and scoring, saved progress |
 | `CogReview.SelfTest` | COG items, bands and rules, saved progress |
 | `ConsoleProtocol.SelfTest` | Console line parser and the practice pre check policy |
-| `ScoringSelfTest` | Specification examples (d prime, adjusted Two Hand time, percentile to score, grades), module and overall scores, reference profile checks, joystick direction text |
-| `ReportScoringSelfTest` | Reading saved module results for the report: d prime, Two Hand, ZBA and Cognitrone measures, overall index with and without a matching approved profile, missing module, refused reference files |
+| `ScoringSelfTest` | Specification examples (DT 88.89, Signal 88, Two Hand 84.85, ZBA 75, 80 and 4.17, Cognitrone 95.83 and 50, overall 77.00 B), grade edges, module and overall scores, joystick direction text |
+| `ReportScoringSelfTest` | Reading saved module results for the report: DT, Signal, Two Hand, ZBA and Cognitrone scores, overall score, missing module, invalid ZBA geometry, areas for review |
 | `ReportPdfSelfTest` | Builds the PDF report with the real builder and the embedded Inter font files: margins, no text over the footer, blocks not cut between pages, long names, special characters, 500 reports in a row. Pass a logo JPEG and an output folder to also keep the PDF files for a look |
 
 Run each with `dotnet run --project .\tests\<Name>`. A failing check prints FAIL and the program ends with an error code.

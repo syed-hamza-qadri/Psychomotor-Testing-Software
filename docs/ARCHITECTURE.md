@@ -8,7 +8,7 @@ This page says how the code is laid out today, and what is planned. It describes
 | --- | --- | --- |
 | `PsychomotorTesting.Desktop` | net10.0-windows (WPF) | Almost all code: sign in, workspace, five module windows, console link, scoring and plans, report writers |
 | `PsychomotorTesting.Infrastructure` | net10.0 | Encrypted database (SQLite with SQLCipher), accounts and sign in, candidates, assessment records, backup and recovery, native files |
-| `PsychomotorTesting.Core` | net10.0 | Scoring maths (percentile and score, d prime, module scores, overall index, grades) and joystick direction text. More pure rules can move here |
+| `PsychomotorTesting.Core` | net10.0 | Scoring maths (direct module scores, overall score, grades) and joystick direction text. More pure rules can move here |
 | `PsychomotorTesting.Application` | net10.0 | Empty. Planned home for use cases |
 
 Desktop depends on Infrastructure. Application is referenced but holds no code yet. Core holds the scoring maths (see `docs\SCORING.md`).

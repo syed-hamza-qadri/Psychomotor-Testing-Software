@@ -74,11 +74,12 @@ for(int seed=0;seed<1000;seed++)
   Check(exact.TimeErrorS==0 && (t.TimingOnly?exact.PositionError==null:exact.PositionError==0) && exact.Status=="Complete","Exact response scoring");
   var early=Plan.Score(t,t.CrossingSeconds-.25,t.TruePosition+20);
   Check(Math.Abs(early.TimeErrorS!.Value+.25)<1e-9 && Math.Abs(early.PositionError!.Value-20)<1e-9,"Signed deviations");
+  Check(Math.Abs(exact.HiddenS-(t.CrossingSeconds-t.HideSeconds))<1e-9&&exact.HiddenS>0&&Math.Abs(exact.LineLength-2*t.MarkerLimit)<1e-9&&exact.LineLength>0,"Hidden travel time and line length stored");
   Check(Plan.Score(t,null,null).TimeErrorS==null && Plan.Score(t,null,null).Status=="Incomplete","Timeout not fabricated");
  }
  var practice=Plan.Create(seed,true);
  Check(practice.Count==6&&practice.Take(2).All(x=>x.TimingOnly)&&practice.Skip(2).All(x=>!x.TimingOnly),"Practice sequence");
- Check(Math.Abs(Limits.TimingGraceSeconds-60)<1e-9&&Math.Abs(Limits.PositionSeconds-60)<1e-9&&Limits.PhaseTrials*2==Limits.ScoredTrials,"Limits");
+ Check(Math.Abs(Limits.TimeDeadlineSeconds-60)<1e-9&&Math.Abs(Limits.PositionSeconds-60)<1e-9&&Limits.PhaseTrials*2==Limits.ScoredTrials,"Limits");
 }
 Check(Plan.MedianAbsolute(new double?[]{-3,1,2,null})==2,"Median absolute signed errors");
 Check(Plan.MedianAbsolute(new double?[]{-1,3})==2,"Even median");

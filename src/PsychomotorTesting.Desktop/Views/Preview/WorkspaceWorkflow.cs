@@ -464,7 +464,7 @@ public partial class WorkspaceWindow
     private void Settings()
     {
         var tabs=new StackPanel{Orientation=Orientation.Horizontal};
-        foreach(var section in new[]{"Users & roles","Hardware & calibration","Norms","Backup & restore"})
+        foreach(var section in new[]{"Users & roles","Hardware & calibration","Scoring","Backup & restore"})
         {
             var name=section;var b=Button(name,()=>{_settingsSection=name;Navigate("Settings");},false);
             b.SetResourceReference(FrameworkElement.StyleProperty,_settingsSection==name?"WorkspacePillOn":"WorkspacePill");
@@ -478,7 +478,7 @@ public partial class WorkspaceWindow
             
             case "Users & roles": Users(); break;
             case "Hardware & calibration": Calibration(); break;
-            case "Norms": Norms(); break;
+            case "Scoring": Scoring(); break;
             case "Backup & restore": Backup(); break;
             
         }
@@ -540,12 +540,11 @@ public partial class WorkspaceWindow
         Add(Card(Stack(Heading("Console configuration"),Gap(),Status(ConsoleLink.Fresh?"Console connected · "+ConsoleLink.Get().Port:"Console not connected",!ConsoleLink.Fresh,true),
             Gap(),Note("USB serial connection and live control verification. Calibration is performed before each coordination run."),Gap(),Button("Open input diagnostic",()=>HardwareCheck(null),true))));
     }
-    private void Norms()
+    private void Scoring()
     {
-        Add(Card(Stack(Heading("Norm groups and versions"),Gap(),Status("No approved normative tables installed.",true),Gap(),
-            Table(CandidateNormGroups.All.Select(group=>new ModuleResultRow(group,"—","—","—","Not installed")),("Norm group","Module",1.5),("Version","Raw",1),("State","Status",1.4)),
-            Gap(),Row(Button("Import approved norms (pending)",null),Button("Validate / activate (pending)",null)),Gap(),
-            Note("Historical raw results must remain unchanged. Re-scoring will require approved norms, an audit record and a new result version."))));
+        Add(Card(Stack(Heading("Scoring"),Gap(),Status("Scoring version "+PsychomotorTesting.Core.Scoring.ScoringSpec.Version+" (direct module scoring)."),Gap(),
+            Note("Every module is scored from its own results with fixed formulas. No reference data, norm table or import is needed. The overall score is the average of the five module scores and is shown only when all five modules are complete."),Gap(),
+            Note("Historical raw results stay unchanged."))));
     }
     private static string CapacityBytes(long bytes)
     {

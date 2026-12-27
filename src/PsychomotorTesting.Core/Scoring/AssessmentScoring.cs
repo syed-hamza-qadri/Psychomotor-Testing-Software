@@ -5,12 +5,9 @@ public sealed record ScoredItem(string Name, double Score, string Grade, string 
 public sealed record ModuleScore(string Code, string Name, double Score, string Grade, string Performance, IReadOnlyList<ScoredItem> Components);
 
 public sealed record DtMeasures(double Normal, double Stress, double Recovery);
-public sealed record TwoHandMeasures(double MeanSeconds, double MeanErrorPercent);
-// Medians of the valid responses (null without a valid response) and the number of valid responses.
-public sealed record ZbaMeasures(double? Mdt, int TimeValid, double? Mdd, int DirectionValid);
 
 // A module that is missing, incomplete or invalid is null and gives no overall score.
-public sealed record AssessmentMeasures(DtMeasures? Dt, double? SignalDPrime, TwoHandMeasures? TwoHand, ZbaMeasures? Zba, double? CogAccuracy);
+public sealed record AssessmentMeasures(DtMeasures? Dt, double? Signal, TwoHandResult? TwoHand, ZbaResult? Zba, double? Cog);
 
 public sealed record AssessmentScore(IReadOnlyList<ModuleScore?> Modules, ScoredItem? Overall);
 
@@ -32,32 +29,19 @@ public static class AssessmentScoring
         return new ModuleScore(ModuleCodes[index], ModuleNames[index], score, grade, performance, components);
     }
 
-    public static AssessmentScore Score(ReferenceData reference, AssessmentMeasures m)
+    public static AssessmentScore Score(AssessmentMeasures m)
     {
         var modules = new ModuleScore?[ModuleCount];
         if (m.Dt is { } dt)
-        {
-            double n = reference.Score(ScoreMetric.DtNormal, dt.Normal, false);
-            double s = reference.Score(ScoreMetric.DtStress, dt.Stress, false);
-            double r = reference.Score(ScoreMetric.DtRecovery, dt.Recovery, false);
-            modules[0] = Module(0, (n + s + r) / 3, Item("Normal phase", n), Item("Stress phase", s), Item("Recovery phase", r));
-        }
-        if (m.SignalDPrime is double dp)
-            modules[1] = Module(1, reference.Score(ScoreMetric.SignalDPrime, dp, false));
+            modules[0] = Module(0, (dt.Normal + dt.Stress + dt.Recovery) / 3, Item("Normal phase", dt.Normal), Item("Stress phase", dt.Stress), Item("Recovery phase", dt.Recovery));
+        if (m.Signal is double sg)
+            modules[1] = Module(1, sg);
         if (m.TwoHand is { } th)
-        {
-            double d = reference.Score(ScoreMetric.TwoHandDuration, th.MeanSeconds, true);
-            double e = reference.Score(ScoreMetric.TwoHandError, th.MeanErrorPercent, true);
-            modules[2] = Module(2, (d + e) / 2, Item("Mean duration", d), Item("Mean error duration", e));
-        }
+            modules[2] = Module(2, th.Score, Item("Mean duration score (D)", th.MeanDuration), Item("Mean error score (A)", th.MeanAccuracy));
         if (m.Zba is { } z)
-        {
-            double t = ZbaScoring.ComponentScore(z.Mdt is double a ? reference.Score(ScoreMetric.ZbaMdt, a, true) : null, z.TimeValid, ZbaScoring.Trials);
-            double p = ZbaScoring.ComponentScore(z.Mdd is double b ? reference.Score(ScoreMetric.ZbaMdd, b, true) : null, z.DirectionValid, ZbaScoring.DirectionTrials);
-            modules[3] = Module(3, (t + p) / 2, Item("Time anticipation (MDT)", t), Item("Direction anticipation (MDD)", p));
-        }
-        if (m.CogAccuracy is double c)
-            modules[4] = Module(4, reference.Score(ScoreMetric.CogAccuracy, c, false));
+            modules[3] = Module(3, z.Final, Item("Phase 1 time (T1)", z.T1), Item("Phase 2 time (T2)", z.T2), Item("Phase 2 direction (D2)", z.D2), Item("Phase 2 combined", z.Phase2));
+        if (m.Cog is double c)
+            modules[4] = Module(4, c);
         return new AssessmentScore(modules, Overall(modules.Select(x => x?.Score).ToArray()));
     }
 
