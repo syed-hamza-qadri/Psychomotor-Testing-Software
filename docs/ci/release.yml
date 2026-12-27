@@ -1,7 +1,7 @@
 # Copy this file to .github\workflows\ in the repository to switch it on (run docs\ci\Install_Workflows.bat).
 name: Release package
 
-# Builds the delivery package: a self contained Windows x64 folder (no .NET install needed on the client PC).
+# Builds the delivery package: a setup program and a zip, both self contained for Windows x64 (no .NET install needed on the client PC).
 # Start it by pushing a tag such as v1.1.0, or by hand from the Actions tab (then only the artifact is made).
 # A tag also creates a DRAFT release. Nothing is published until the draft is released by hand.
 on:
@@ -72,22 +72,39 @@ jobs:
           if (Get-ChildItem $out -Recurse -Include *.db,*.dpapi,*.key,*.pfx,*.pem) { throw "Private data found in the package" }
           Write-Host "Package files:" (Get-ChildItem $out -Recurse -File).Count
 
+      - name: Setup program (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup was not found" }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" installer/ARSL_Psychomotor.iss
+          if ($LASTEXITCODE -ne 0) { throw "Setup build failed" }
+
       - name: Zip and hash
         id: zip
         shell: pwsh
         run: |
-          $name = "ARSL_Psychomotor_Testing_v${{ steps.version.outputs.version }}_win-x64.zip"
-          Compress-Archive -Path "package/ARSL Psychomotor Testing" -DestinationPath $name -CompressionLevel Optimal
-          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name" | Out-File "$name.sha256.txt" -Encoding ascii
-          "name=$name" >> $env:GITHUB_OUTPUT
+          $version = "${{ steps.version.outputs.version }}"
+          $zip = "ARSL_Psychomotor_Testing_v${version}_win-x64.zip"
+          $setup = "ARSL_Psychomotor_Testing_Setup_v${version}.exe"
+          Compress-Archive -Path "package/ARSL Psychomotor Testing" -DestinationPath $zip -CompressionLevel Optimal
+          Move-Item "package-out/$setup" $setup
+          $lines = foreach ($f in @($setup, $zip)) { (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() + "  " + $f }
+          $lines | Out-File "SHA256.txt" -Encoding ascii
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+          "setup=$setup" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.zip.outputs.name }}
+          name: ARSL_Psychomotor_Testing_package
           path: |
-            ${{ steps.zip.outputs.name }}
-            ${{ steps.zip.outputs.name }}.sha256.txt
+            ${{ steps.zip.outputs.setup }}
+            ${{ steps.zip.outputs.zip }}
+            SHA256.txt
           if-no-files-found: error
 
       - name: Draft release (tag only)
@@ -96,4 +113,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" "${{ steps.zip.outputs.name }}" "${{ steps.zip.outputs.name }}.sha256.txt" --draft --title "Psychomotor Testing Software $env:GITHUB_REF_NAME" --notes "Self contained Windows x64 package for testing. Check the SHA256 file before use."
+          gh release create "$env:GITHUB_REF_NAME" "${{ steps.zip.outputs.setup }}" "${{ steps.zip.outputs.zip }}" "SHA256.txt" --draft --title "Psychomotor Testing Software $env:GITHUB_REF_NAME" --notes "Setup program and zip, self contained for Windows x64. Check SHA256.txt before use."

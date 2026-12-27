@@ -11,6 +11,7 @@ Windows desktop application (WPF, .NET 10) for the five psychomotor modules: DT,
 | `src\PsychomotorTesting.Core` | Scoring maths (direct module scores, overall score, grade bands) and joystick direction text. No screen code |
 | `src\PsychomotorTesting.Application` | Reserved layer, no code yet |
 | `tests` | Nine self test programs for module rules, scoring and the console protocol |
+| `installer` | Inno Setup script for the setup program, built by the release workflow (`docs\RELEASE.md`) |
 | `firmware\black_pill_code` | Black Pill console firmware sketch (Arduino IDE with STM32duino) |
 | `docs` | `PROJECT_DECISIONS.md` (decisions up to v14), `NATIVE_DEPENDENCIES.md`, and `history` with all version notes v11 to v20 and the workspace, candidate, sign in and preview notes. Decisions from v15 to v20 are recorded there |
 
