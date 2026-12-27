@@ -18,7 +18,7 @@ Nine small console programs in `tests`. They link a few source files from Deskto
 
 Run each with `dotnet run --project .\tests\<Name>`. A failing check prints FAIL and the program ends with an error code.
 
-The file `docs\ci\build-and-test.yml` is a GitHub Actions workflow that builds the solution (Debug and Release) and runs every program in `tests` on each push. To switch it on, copy it to `.github\workflows\build-and-test.yml` in the repository (a tool could not create that folder).
+The workflow `docs\ci\build-and-test.yml` (copied to `.github\workflows` by `docs\ci\Install_Workflows.bat`) builds the solution (Debug and Release) and runs every program in `tests` on each push. How the delivery package is made is in `docs\RELEASE.md`.
 
 ## What is not covered
 

@@ -38,6 +38,7 @@ First start: choose Create first administrator. There is no default password. Us
 * `docs\FIRMWARE.md` board, pins and serial lines
 * `docs\TESTING.md` what the self tests cover
 * `docs\SCORING.md` module scores, grades and the report (scoring version EL-PILOT-3.0, no reference data)
+* `docs\RELEASE.md` GitHub workflows, delivery package and how to release
 * `docs\OPERATIONS.md` data folder, backup, restore, interrupted sessions
 * `docs\PROJECT_DECISIONS.md`, `docs\history` decisions and version notes
 
