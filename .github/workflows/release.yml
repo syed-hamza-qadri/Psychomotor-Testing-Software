@@ -1,0 +1,116 @@
+# Copy this file to .github\workflows\ in the repository to switch it on (run docs\ci\Install_Workflows.bat).
+name: Release package
+
+# Builds the delivery package: a setup program and a zip, both self contained for Windows x64 (no .NET install needed on the client PC).
+# Start it by pushing a tag such as v1.1.0, or by hand from the Actions tab (then only the artifact is made).
+# A tag also creates a DRAFT release. Nothing is published until the draft is released by hand.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = ($props.Project.PropertyGroup | Where-Object { $_.Version }).Version
+          if (-not $version) { throw "No Version in Directory.Build.props" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match version $version in Directory.Build.props"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        run: dotnet restore PsychomotorTesting.sln
+
+      - name: Build (Debug and Release)
+        run: |
+          dotnet build PsychomotorTesting.sln -c Debug --no-restore
+          dotnet build PsychomotorTesting.sln -c Release --no-restore
+
+      - name: Self tests
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($project in Get-ChildItem tests -Directory) {
+            Write-Host "== $($project.Name)"
+            dotnet run --project $project.FullName -c Release
+            if ($LASTEXITCODE -ne 0) { $failed += $project.Name }
+          }
+          if ($failed.Count -gt 0) { throw "Failed: $($failed -join ', ')" }
+
+      - name: Publish (self contained, Windows x64)
+        shell: pwsh
+        run: |
+          $out = "package/ARSL Psychomotor Testing"
+          dotnet publish src/PsychomotorTesting.Desktop/PsychomotorTesting.Desktop.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -p:DebugSymbols=false -o $out
+          if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
+          # The encrypted storage needs these two files next to the program.
+          Copy-Item src/PsychomotorTesting.Infrastructure/Native/win-x64/sqlcipher.dll $out -Force
+          Copy-Item src/PsychomotorTesting.Infrastructure/Native/win-x64/libcrypto-3-x64.dll $out -Force
+
+      - name: Check the package
+        shell: pwsh
+        run: |
+          $out = "package/ARSL Psychomotor Testing"
+          $need = @("PsychomotorTesting.Desktop.exe","sqlcipher.dll","libcrypto-3-x64.dll","review-rules.json","Audio/low.wav","Audio/high.wav")
+          $missing = $need | Where-Object { -not (Test-Path (Join-Path $out $_)) }
+          if ($missing) { throw "Missing in package: $($missing -join ', ')" }
+          if (Get-ChildItem $out -Recurse -Include *.db,*.dpapi,*.key,*.pfx,*.pem) { throw "Private data found in the package" }
+          Write-Host "Package files:" (Get-ChildItem $out -Recurse -File).Count
+
+      - name: Setup program (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup was not found" }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" installer/ARSL_Psychomotor.iss
+          if ($LASTEXITCODE -ne 0) { throw "Setup build failed" }
+
+      - name: Zip and hash
+        id: zip
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $zip = "ARSL_Psychomotor_Testing_v${version}_win-x64.zip"
+          $setup = "ARSL_Psychomotor_Testing_Setup_v${version}.exe"
+          Compress-Archive -Path "package/ARSL Psychomotor Testing" -DestinationPath $zip -CompressionLevel Optimal
+          Move-Item "package-out/$setup" $setup
+          $lines = foreach ($f in @($setup, $zip)) { (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() + "  " + $f }
+          $lines | Out-File "SHA256.txt" -Encoding ascii
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+          "setup=$setup" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ARSL_Psychomotor_Testing_package
+          path: |
+            ${{ steps.zip.outputs.setup }}
+            ${{ steps.zip.outputs.zip }}
+            SHA256.txt
+          if-no-files-found: error
+
+      - name: Draft release (tag only)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" "${{ steps.zip.outputs.setup }}" "${{ steps.zip.outputs.zip }}" "SHA256.txt" --draft --title "Psychomotor Testing Software $env:GITHUB_REF_NAME" --notes "Setup program and zip, self contained for Windows x64. Check SHA256.txt before use."
